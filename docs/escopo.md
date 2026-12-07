@@ -1,0 +1,422 @@
+# Simulador de Drone Autônomo 3D no Navegador
+
+> Documento vivo de escopo do projeto. Atualizar ao fim de cada etapa: marcar o que foi feito, registrar decisões e anotar o que mudou.
+
+**Início:** dezembro/2026 · **Horizonte:** férias até a volta às aulas (~10 semanas + folga)
+**Formato:** projeto pessoal, construído etapa por etapa com o Claude
+
+---
+
+## 1. Visão geral
+
+Um simulador 3D, rodando inteiramente no navegador, de um quadricóptero autônomo. O usuário monta um mapa (obstáculos em voxels), define um ponto de largada e um de chegada, e o drone:
+
+1. planeja um caminho livre de colisões;
+2. gera uma trajetória suave que ele consegue voar fisicamente;
+3. segue essa trajetória com um controlador realista;
+4. reage a obstáculos inesperados (pássaros, pessoas) que aparecem durante o voo;
+5. _(bônus)_ percebe o ambiente com um LIDAR simulado e navega por um mapa inicialmente desconhecido.
+
+A referência estética e de desempenho são os drones pequenos e rápidos de FPV, mas aqui **voando sozinhos**.
+
+### Objetivos de aprendizado
+
+- Dinâmica de corpo rígido 3D, rotações e quatérnios
+- Controle em cascata e ajuste de controladores
+- Planejamento de caminho e geração de trajetória
+- Percepção e mapeamento (bônus)
+- Engenharia de software de um sistema de tempo real com várias camadas
+
+### Entregáveis finais
+
+- [ ] Repositório no GitHub, organizado e com testes
+- [ ] Demo pública no navegador (GitHub Pages ou Vercel)
+- [ ] README com GIFs/vídeos e instruções
+- [ ] Write-up técnico curto (modelagem, controle, planejamento, resultados) para portfólio/LinkedIn
+
+---
+
+## 2. Escopo
+
+### Dentro do escopo (MVP)
+
+- Física 6-DOF do quadricóptero com modelo de rotores
+- Controlador em cascata (posição → atitude → velocidade angular → motores)
+- Visualização 3D em tempo real
+- Editor de mapa em voxels, com salvar/carregar (JSON)
+- Planejamento global (A*) num mapa conhecido + trajetória suave
+- Painel de telemetria e ajuste de parâmetros ao vivo
+- Modo de pilotagem manual pelo teclado/gamepad (valida o controle e é divertido)
+
+### Extensões (prováveis)
+
+- Obstáculos dinâmicos com detecção e desvio
+- Trajetórias agressivas (minimum snap / minimum jerk)
+- Vento e perturbações
+- Modo benchmark com métricas automáticas
+
+### Bônus (se der tempo)
+
+- LIDAR simulado + mapeamento por occupancy grid
+- Exploração de ambiente desconhecido
+- Ruído de sensores + estimador de estado (filtro complementar ou EKF)
+- Múltiplos drones
+
+### Fora do escopo
+
+- Hardware físico (o braço robótico fica para um projeto posterior)
+- Aerodinâmica detalhada (CFD, efeito solo, interação entre rotores)
+- Visão computacional com câmera
+- Integração com PX4/ROS (fica só como referência de arquitetura)
+
+---
+
+## 3. Arquitetura
+
+### Princípio central: mundo real × mapa do drone
+
+O simulador mantém duas representações separadas:
+
+|                | **Mundo (verdade)**                     | **Mapa do drone (crença)**    |
+| -------------- | --------------------------------------- | ----------------------------- |
+| O que é        | O que realmente existe na simulação     | O que o drone acha que existe |
+| Quem usa       | Física, colisões, sensores              | Planejador, desvio            |
+| Atualizado por | Editor do usuário, obstáculos dinâmicos | Mapa inicial + sensores       |
+
+Com isso os dois cenários imaginados viram **o mesmo código com condições iniciais diferentes**:
+
+- **Mapa conhecido + surpresas:** a crença começa igual ao mundo; obstáculos dinâmicos só entram na crença quando detectados.
+- **Ambiente desconhecido + LIDAR:** a crença começa vazia e vai sendo preenchida pelo sensor.
+
+> Regra de ouro: **o planejador nunca lê o mundo diretamente**, só a crença. Se ler, o drone "trapaceia".
+
+### Camadas
+
+```
+┌──────────────────────────────────────────────────────────┐
+│  UI: editor de mapa, painéis, telemetria, controles      │
+├──────────────────────────────────────────────────────────┤
+│  Visualização (Three.js) — só lê o estado, nunca altera  │
+├──────────────────────────────────────────────────────────┤
+│  Autonomia                                               │
+│   Planejador global (A*/RRT*) → caminho                  │
+│   Gerador de trajetória → referência suave p(t)          │
+│   Desvio local → ajusta referência perto de obstáculos   │
+├──────────────────────────────────────────────────────────┤
+│  Percepção: sensores simulados → atualiza mapa de crença │
+├──────────────────────────────────────────────────────────┤
+│  Controle: posição → atitude → taxa angular → mixer      │
+├──────────────────────────────────────────────────────────┤
+│  Física: dinâmica 6-DOF, motores, integrador, colisões   │
+└──────────────────────────────────────────────────────────┘
+```
+
+### Laço de simulação
+
+- **Passo de física fixo** (ex.: 500 Hz–1 kHz), desacoplado da taxa de renderização (~60 Hz). Ver "Fix Your Timestep!" nas referências.
+- Taxas típicas por camada (inspiradas no PX4):
+  - Controle de taxa angular: igual à física (~500 Hz–1 kHz)
+  - Controle de atitude: ~250 Hz
+  - Controle de posição: ~50–100 Hz
+  - Planejamento/replanejamento: ~1–10 Hz (num Web Worker se ficar pesado)
+- **Núcleo de simulação independente do navegador:** física, controle e planejamento em TypeScript puro, sem dependência de Three.js ou DOM. Isso permite testes automatizados, execução "headless" e simulação mais rápida que o tempo real.
+- **Determinismo:** gerador de números aleatórios com _seed_, para que todo cenário (inclusive pássaros aleatórios) seja reproduzível.
+
+### Estrutura de pastas sugerida
+
+```
+src/
+  core/         # matemática: vetores, quatérnios, matrizes
+  physics/      # dinâmica, motores, integrador, colisões
+  control/      # controladores e mixer
+  planning/     # grade de voxels, A*, RRT*, trajetórias
+  perception/   # sensores, occupancy grid
+  world/        # mundo, obstáculos dinâmicos, cenários
+  sim/          # laço de simulação, relógio, RNG
+  render/       # Three.js (só visualização)
+  ui/           # editor, painéis, telemetria
+tests/
+scenarios/      # mapas e cenários salvos em JSON
+docs/           # este documento, notas de modelagem, decisões
+```
+
+---
+
+## 4. Convenções (definir no início e não mudar)
+
+- **Unidades:** SI em todo o núcleo (m, s, kg, rad, N). Graus só na interface.
+- **Referencial do mundo:** ENU (x leste, y norte, **z para cima**).
+- **Referencial do corpo:** FLU (x frente, y esquerda, z para cima).
+- **Atenção:** o Three.js usa **y para cima**. A conversão de eixos acontece **só** na camada de renderização.
+- **Quatérnios:** convenção de Hamilton, ordem `(w, x, y, z)`, representando a rotação corpo → mundo. Normalizar após cada passo de integração.
+- **Numeração dos motores e sentido de rotação:** fixar em um diagrama em `docs/` (configuração em X).
+- **Nomes:** sufixos explícitos de referencial quando houver ambiguidade (`vel_W`, `omega_B`).
+
+> Erros de convenção de eixos e de quatérnio são a causa nº 1 de bugs em simuladores de drone. Vale gastar uma hora documentando isso bem.
+
+---
+
+## 5. Roteiro de desenvolvimento
+
+Cada fase termina com algo **funcionando e demonstrável**. Os critérios de conclusão servem para saber quando parar de polir e seguir em frente.
+
+### Fase 0 — Setup e fundamentos (≈ 3–4 dias)
+
+- [ ] Repositório, Vite + TypeScript, lint/format, testes, deploy automático
+- [ ] Estudo: rotações, matrizes de rotação, ângulos de Euler, quatérnios
+- [ ] Estudo: aulas iniciais do curso _Aerial Robotics_ (dinâmica do quadricóptero)
+- [ ] Decidir convenções (seção 4) e registrar
+- **Pronto quando:** página de "hello world" publicada e convenções documentadas.
+
+### Fase 1 — Quadricóptero planar 2D (≈ 1,5–2 semanas)
+
+Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
+
+- [ ] Modelo dinâmico 2D + integrador (Euler semi-implícito e RK4, para comparar)
+- [ ] Controlador em cascata: posição → ângulo → empuxo/torque
+- [ ] Saturação dos motores e _anti-windup_
+- [ ] Visualização em Canvas 2D, com o drone seguindo o mouse
+- [ ] Sliders de ganhos e gráficos de telemetria ao vivo
+- **Pronto quando:** o drone segue o cursor de forma estável, você consegue explicar o efeito de cada ganho e já viu o sistema ficar instável de propósito.
+
+### Fase 2 — Dinâmica e controle 3D (≈ 2 semanas)
+
+- [ ] Biblioteca de matemática (ou adoção de uma; ver decisões)
+- [ ] Dinâmica 6-DOF com quatérnios, modelo de motores (atraso de 1ª ordem) e arrasto
+- [ ] Mixer para configuração em X
+- [ ] Controle em cascata completo: posição → atitude → taxa angular
+- [ ] Cena Three.js: drone, chão, câmeras (seguir, livre, FPV)
+- [ ] Modo manual (teclado/gamepad) nos modos "angle" e "acro"
+- [ ] Testes: hover com empuxo = m·g, conservação na ausência de forças, comparação com solução de referência
+- **Pronto quando:** decola, faz hover, voa entre waypoints e você consegue pilotar manualmente.
+
+### Fase 3 — Mapa e navegação autônoma (≈ 1,5 semana)
+
+- [ ] Grade de voxels (mundo) e editor: adicionar/remover blocos, largada e chegada
+- [ ] Salvar/carregar cenários em JSON + alguns cenários prontos
+- [ ] Inflação de obstáculos (espaço de configuração com margem de segurança)
+- [ ] A* 3D (26-vizinhos) e simplificação do caminho (line-of-sight)
+- [ ] Seguimento do caminho com o controlador da Fase 2
+- [ ] Detecção de colisão drone × voxels
+- **Pronto quando:** você desenha um labirinto, clica em "voar" e o drone chega sozinho sem bater.
+
+### Fase 4 — Trajetórias suaves e voo rápido (≈ 1 semana)
+
+- [ ] Geração de trajetória polinomial (minimum jerk/snap) passando pelos waypoints
+- [ ] Alocação de tempo entre segmentos e verificação de limites (velocidade, empuxo)
+- [ ] Controle com _feedforward_ de aceleração (planicidade diferencial)
+- [ ] Verificação de colisão da trajetória e correção
+- **Pronto quando:** o drone faz o percurso rápido e suave, "no estilo FPV", sem violar limites físicos.
+
+### Fase 5 — Obstáculos dinâmicos (≈ 1,5–2 semanas)
+
+- [ ] Agentes: pássaros (3D, movimento aleatório ou _boids_) e pessoas (no chão)
+- [ ] Sensor simples de detecção por alcance (antes do LIDAR)
+- [ ] Previsão simples do movimento dos obstáculos (velocidade constante)
+- [ ] Estratégia de desvio (ver decisões): replanejamento rápido + desvio reativo local
+- [ ] Botão "gerar surpresa" e níveis de dificuldade
+- **Pronto quando:** em cenários com obstáculos aleatórios, o drone chega ao destino na grande maioria das execuções, e as falhas são entendidas.
+
+### Fase 6 — Bônus: LIDAR e ambiente desconhecido (≈ 1,5 semana)
+
+- [ ] LIDAR por raycasting (configurável: nº de feixes, alcance, ruído)
+- [ ] Occupancy grid com log-odds
+- [ ] Replanejamento conforme o mapa é descoberto
+- [ ] Visualização da nuvem de pontos e do mapa de crença sobre o mundo real
+- **Pronto quando:** o drone atravessa um mapa que não conhecia e o mapa construído se parece com o real.
+
+### Fase 7 — Polimento e portfólio (≈ 3–5 dias, em paralelo ao fim)
+
+- [ ] Modo benchmark e métricas (seção 9)
+- [ ] README, GIFs, vídeo curto
+- [ ] Write-up técnico
+- [ ] Limpeza de código e testes
+
+> **Folga:** o cronograma soma ~10–11 semanas de trabalho. Contar com Natal/Ano Novo e imprevistos. Se apertar, a Fase 6 é a primeira a cair, depois a parte "agressiva" da Fase 4.
+
+---
+
+## 6. Stack de software e ferramentas
+
+### Núcleo
+
+| Ferramenta            | Uso                                                                |
+| --------------------- | ------------------------------------------------------------------ |
+| **TypeScript**        | Linguagem principal (tipagem ajuda muito com vetores/referenciais) |
+| **Vite**              | Servidor de desenvolvimento e build                                |
+| **Three.js**          | Renderização 3D                                                    |
+| **Vitest**            | Testes unitários (física, controle, planejamento)                  |
+| **ESLint + Prettier** | Padronização de código                                             |
+| **Git + GitHub**      | Versionamento; GitHub Pages para a demo                            |
+
+### Interface e análise
+
+| Ferramenta                   | Uso                                                              |
+| ---------------------------- | ---------------------------------------------------------------- |
+| **lil-gui** ou **Tweakpane** | Painéis de parâmetros (ganhos, massa, ruído)                     |
+| **uPlot** (ou Chart.js)      | Gráficos de telemetria em tempo real (rápido para muitos pontos) |
+| **Web Workers**              | Planejamento fora da thread principal                            |
+| **Gamepad API**              | Pilotagem manual com controle                                    |
+
+### Apoio (opcional)
+
+| Ferramenta                          | Uso                                                                                           |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| **Python + NumPy/SciPy/Matplotlib** | Prototipar e validar a dinâmica (ex.: `solve_ivp` como referência) e analisar logs exportados |
+| **Jupyter**                         | Notas de modelagem e ajuste de ganhos fora do navegador                                       |
+| **VS Code**                         | Editor                                                                                        |
+| **Excalidraw/draw.io**              | Diagramas de referenciais e arquitetura                                                       |
+
+---
+
+## 7. O que estudar (por fase)
+
+| Tema                                                                              | Fase | Prioridade |
+| --------------------------------------------------------------------------------- | ---- | ---------- |
+| Rotações, quatérnios, ângulos de Euler, gimbal lock                               | 0–2  | Essencial  |
+| Newton-Euler para corpo rígido                                                    | 1–2  | Essencial  |
+| Modelo do quadricóptero: empuxo, torques, mixer                                   | 1–2  | Essencial  |
+| Integração numérica (Euler, semi-implícito, RK4), passo fixo                      | 1    | Essencial  |
+| PID prático: saturação, anti-windup, filtro derivativo                            | 1    | Essencial  |
+| Controle em cascata e separação de bandas                                         | 1–2  | Essencial  |
+| Grafos e busca: A*, heurísticas admissíveis                                       | 3    | Essencial  |
+| Espaço de configuração e inflação de obstáculos                                   | 3    | Essencial  |
+| Trajetórias polinomiais, minimum snap                                             | 4    | Importante |
+| Planicidade diferencial                                                           | 4    | Importante |
+| Controle geométrico em SE(3)                                                      | 4    | Opcional   |
+| RRT / RRT*                                                                        | 3–5  | Importante |
+| Replanejamento (D* Lite) e desvio reativo (campos potenciais, velocity obstacles) | 5    | Importante |
+| Boids (movimento de bandos)                                                       | 5    | Opcional   |
+| Raycasting, occupancy grid, log-odds                                              | 6    | Bônus      |
+| Filtros (complementar, Kalman/EKF)                                                | —    | Bônus      |
+
+---
+
+## 8. Referências
+
+### Cursos e textos de entrada
+
+- **Coursera — _Robotics: Aerial Robotics_** (UPenn, Vijay Kumar). Dinâmica, controle e trajetórias de quadricópteros; é a principal porta de entrada do projeto.
+- **R. W. Beard — _Quadrotor Dynamics and Control_** (notas, BYU, 2008). Derivação didática do modelo.
+- **J. Solà — _Quaternion kinematics for the error-state Kalman filter_** (2017). Referência excelente e gratuita sobre quatérnios e convenções.
+- **Red Blob Games** (redblobgames.com). As explicações mais claras de A* e busca em grafos.
+- **G. Fiedler — "Fix Your Timestep!"** (gafferongames.com). Como fazer o laço de física com passo fixo.
+
+### Livros
+
+- **S. LaValle — _Planning Algorithms_** (gratuito online). RRT, espaço de configuração, planejamento em geral.
+- **S. Thrun, W. Burgard, D. Fox — _Probabilistic Robotics_.** Occupancy grids e filtros (Fases 6 e bônus).
+- **R. W. Beard, T. W. McLain — _Small Unmanned Aircraft: Theory and Practice_.** Mais focado em asa fixa, mas ótimo para arquitetura de guiagem e controle.
+
+### Artigos
+
+- **Mellinger & Kumar (2011)** — _Minimum Snap Trajectory Generation and Control for Quadrotors_, ICRA. Base da Fase 4.
+- **Richter, Bry & Roy (2013/2016)** — _Polynomial Trajectory Planning for Aggressive Quadrotor Flight in Dense Indoor Environments_. Formulação prática de minimum snap com alocação de tempo.
+- **Mueller, Hehn & D'Andrea (2015)** — _A Computationally Efficient Motion Primitive for Quadrocopter Trajectory Generation_, IEEE T-RO. Alternativa mais simples e rápida, útil para replanejamento.
+- **Lee, Leok & McClamroch (2010)** — _Geometric Tracking Control of a Quadrotor UAV on SE(3)_, CDC. Controle geométrico (opcional).
+- **Hart, Nilsson & Raphael (1968)** — o artigo original do A*.
+- **Karaman & Frazzoli (2011)** — _Sampling-based Algorithms for Optimal Motion Planning_ (RRT*).
+- **Koenig & Likhachev (2002)** — _D\* Lite_.
+- **Fiorini & Shiller (1998)** — _Motion Planning in Dynamic Environments Using Velocity Obstacles_.
+- **Förster (2015)** — identificação de sistema do Crazyflie 2.0 (ETH Zurich). Parâmetros reais publicados de um drone pequeno, úteis para validar o modelo.
+- **Zhou et al. — Fast-Planner (2019) e EGO-Planner (2021).** Estado da arte em planejamento rápido de quadricópteros; para inspiração, não para implementar inteiro.
+
+### Documentação de referência
+
+- **PX4 — documentação da arquitetura de controle** (controle em cascata, taxas, mixer). Bom para comparar com um sistema real.
+- **Betaflight — modos de voo e "rates"** (para o modo manual estilo FPV).
+- **Three.js — documentação e exemplos.**
+
+---
+
+## 9. Métricas e validação
+
+### Validação física (testes automatizados)
+
+- Hover: em equilíbrio, empuxo total = m·g e o drone não deriva
+- Queda livre sem motores: aceleração = −g
+- Rotação livre sem torques: momento angular conservado
+- Quatérnio permanece unitário ao longo do tempo
+- Resultado próximo de uma integração de referência (Python `solve_ivp`) para a mesma entrada
+
+### Validação de controle
+
+- Resposta a degrau: sobressinal, tempo de acomodação e erro em regime
+- Robustez: variar massa ±20% e adicionar vento
+
+### Métricas de navegação (modo benchmark)
+
+- Taxa de sucesso em N execuções com seeds diferentes
+- Tempo até o destino e comprimento do caminho
+- Distância mínima a obstáculos (clearance)
+- Número de colisões e de replanejamentos
+- Tempo de cômputo do planejador
+
+---
+
+## 10. Decisões em aberto
+
+| #   | Decisão                                  | Opções                                                                                               | Quando decidir | Recomendação inicial                                                                  |
+| --- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------- |
+| D1  | Drone de referência (parâmetros físicos) | Crazyflie (~30 g, parâmetros publicados) · FPV 5" (~0,5–0,7 kg, mais rápido) · parâmetros inventados | Fase 1         | Começar com Crazyflie para validar contra a literatura e depois criar um preset "FPV" |
+| D2  | Biblioteca de matemática                 | Classes do Three.js · gl-matrix · biblioteca própria                                                 | Fase 2         | Própria e pequena, para aprender e manter o núcleo independente do Three.js           |
+| D3  | Integrador                               | Euler semi-implícito · RK4                                                                           | Fase 1         | Implementar os dois e comparar; RK4 como padrão                                       |
+| D4  | Lei de controle de atitude               | PID em ângulos de Euler · erro por quatérnio · geométrico SE(3)                                      | Fase 2         | Erro por quatérnio; geométrico se sobrar tempo                                        |
+| D5  | Resolução da grade de voxels             | Fixa (ex.: 0,5 m) · configurável · octree                                                            | Fase 3         | Fixa e configurável; octree só se houver problema de desempenho                       |
+| D6  | Planejador global                        | A* · Theta* · RRT*                                                                                   | Fase 3         | A* primeiro (determinístico e fácil de depurar)                                       |
+| D7  | Gerador de trajetória                    | Minimum snap · minimum jerk · primitivas de Mueller                                                  | Fase 4         | Minimum jerk/snap por segmentos                                                       |
+| D8  | Estratégia de desvio dinâmico            | Replanejar A* em alta frequência · D* Lite · campos potenciais · velocity obstacles · MPC            | Fase 5         | Replanejamento rápido + camada reativa local                                          |
+| D9  | Comportamento dos obstáculos             | Aleatório · waypoints · boids · roteiros fixos                                                       | Fase 5         | Waypoints aleatórios com seed, depois boids                                           |
+| D10 | Estado do drone                          | Perfeito (verdade) · com ruído + estimador                                                           | Fase 2 / bônus | Perfeito no MVP                                                                       |
+| D11 | Interface                                | TS puro + lil-gui · framework (React/Svelte)                                                         | Fase 0         | TS puro + lil-gui; adotar framework só se o editor crescer muito                      |
+| D12 | Nome do projeto                          | —                                                                                                    | Quando quiser  | —                                                                                     |
+
+> Registrar cada decisão tomada em `docs/decisoes.md` com data, opção escolhida e motivo (formato ADR simples).
+
+---
+
+## 11. Riscos e armadilhas conhecidas
+
+| Risco                                                           | Como mitigar                                                                                  |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Confusão de referenciais (ENU × Three.js, corpo × mundo)        | Convenções da seção 4, conversão só no render, testes com rotações conhecidas                 |
+| Instabilidade numérica ("o drone explode")                      | Passo fixo pequeno, RK4, normalizar quatérnio, limitar `dt` após a aba ficar em segundo plano |
+| Ajuste de ganhos interminável                                   | Começar pelo laço mais interno, dar bandas bem separadas, usar telemetria                     |
+| Planejador lento travando a interface                           | Web Worker, limitar o tamanho do mapa, heurística boa                                         |
+| Escopo crescendo demais                                         | Critérios de "pronto" por fase; bônus só depois do MVP                                        |
+| Aba do navegador em segundo plano pausa `requestAnimationFrame` | Limitar o acúmulo de tempo ao voltar (não tentar "recuperar" minutos de física)               |
+| Bugs difíceis de reproduzir com aleatoriedade                   | RNG com seed + gravar e reproduzir cenários                                                   |
+| Perder a motivação no meio                                      | Algo visual e jogável já na Fase 1; publicar progresso                                        |
+
+---
+
+## 12. Como vamos trabalhar
+
+- **Uma conversa por etapa** (ou subetapa) dentro do projeto, começando com: fase atual, o que já está pronto e o objetivo da sessão.
+- **Contexto:** anexar os arquivos relevantes ou o link do repositório. Se o projeto estiver numa pasta conectada no app desktop, consigo ler e editar direto.
+- **Ciclo de cada etapa:**
+  1. Teoria do necessário (curta, com a matemática que vai virar código)
+  2. Implementação em pedaços pequenos e testáveis
+  3. Testes e validação
+  4. Visualização/telemetria para _ver_ que funciona
+  5. Atualizar este documento (checklists, decisões, aprendizados)
+- **Você implementa ou revisa linha a linha as partes centrais** (dinâmica, controle, A*), para aprender de fato; posso gerar mais livremente o que é infraestrutura (UI, build, gráficos).
+- Ao fim de cada fase: commit marcado com tag, GIF curto e uma nota de aprendizados.
+
+---
+
+## 13. Diário de progresso
+
+| Data       | Fase | O que foi feito | Próximo passo                      |
+| ---------- | ---- | --------------- | ---------------------------------- |
+| 06/12/2026 | —    | Escopo definido | Fase 0: setup e estudo de rotações |
+
+---
+
+## 14. Ideias para depois
+
+- Corridas de drone: drone autônomo vs. tempo de um piloto humano no mesmo percurso
+- Gates de corrida e planejamento de tempo mínimo
+- Missões com vários destinos (problema do caixeiro-viajante)
+- Enxame de drones com desvio mútuo (ORCA)
+- Braço robótico com hardware real (projeto seguinte), reaproveitando a biblioteca de matemática e o visualizador

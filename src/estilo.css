@@ -1,0 +1,52 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #11151c;
+  font-family: system-ui, sans-serif;
+  color: #e6e8eb;
+}
+
+canvas {
+  display: block;
+}
+
+#painel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: 300px;
+  padding: 10px 14px;
+  background: rgb(17 21 28 / 80%);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+#painel h1 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+#painel ul {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+#painel li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+}
+
+.cor {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.nota {
+  color: #9ba1a6;
+}
