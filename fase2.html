@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fase 2: quadricóptero 3D · Simulador de Drone</title>
+  </head>
+  <body class="fase2">
+    <main>
+      <section class="area-cena" id="area-cena">
+        <div class="legenda">
+          <h1>Fase 2: quadricóptero 3D</h1>
+          <p>
+            <b>1</b> posição · <b>2</b> ângulo · <b>3</b> acro · <b>4</b> desarmar · <b>C</b> câmera
+            · <b>espaço</b> pausa · <b>R</b> reinicia · <b>E</b> empurrão
+          </p>
+          <p>
+            Manual: <b>W/S</b> acelerador (solto = hover), <b>A/D</b> guinada, <b>setas</b>
+            arfagem e rolagem. Gamepad no modo 2 também funciona.
+          </p>
+          <p class="nota">
+            Clique no chão para mover o alvo. Crazyflie 2.0 (9 cm), desenhado 2× maior. Grade de 1
+            m.
+            <a href="./index.html">Hello world</a> · <a href="./fase1.html">Fase 1</a>
+          </p>
+          <p id="info"></p>
+        </div>
+      </section>
+      <aside>
+        <div id="gui"></div>
+        <div id="graficos"></div>
+      </aside>
+    </main>
+    <script type="module" src="./src/ui/fase2.ts"></script>
+  </body>
+</html>

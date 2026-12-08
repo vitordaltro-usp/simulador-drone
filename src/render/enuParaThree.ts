@@ -47,3 +47,8 @@ export function quaternioEnuParaThree(q: QuatENU): QuatThree {
  * filhos são descritos diretamente em ENU.
  */
 export const ROTACAO_ENU_PARA_THREE: QuatThree = [-Math.SQRT1_2, 0, 0, Math.SQRT1_2];
+
+/** Inversa de posicaoEnuParaThree: componentes do Three.js → ENU. */
+export function posicaoThreeParaEnu(x: number, y: number, z: number): Vec3ENU {
+  return { x, y: -z, z: y };
+}

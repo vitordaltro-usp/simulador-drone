@@ -70,18 +70,46 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 - **Decisão:** os PIDs devolvem acelerações (m/s², rad/s²), não forças, e o laço de posição começa com ki = 0. Anti-windup por integração condicional; mixer com prioridade para o momento.
 - **Motivo:** ganhos independentes da massa e lidos direto como ωn² e 2ζωn; com o peso compensado, o PD não tem erro em regime e evita o sobressinal que o integrador traz. O integrador fica para corrigir erro de modelo (carga, vento).
 
+## ADR-010: Biblioteca de matemática própria (D2)
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** `src/core/vec3.ts` e `src/core/quat.ts`, escritos no projeto: objetos imutáveis `{x, y, z}` e `{w, x, y, z}` com funções puras. Sem gl-matrix e sem as classes do Three.js no núcleo.
+- **Motivo:** recomendação do escopo. São ~250 linhas, cada fórmula fica visível para revisar, as convenções (Hamilton, corpo → mundo) ficam garantidas por testes e o núcleo continua sem Three.js (ADR-004).
+- **Alternativas:** gl-matrix (rápida, mas usa arrays mutáveis e convenção `(x, y, z, w)`); classes do Three.js (proibidas no núcleo pelo lint).
+
+## ADR-011: Controle de atitude por erro de quatérnio (D4)
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** `e = 2·sinal(w)·vetorial(q* ⊗ q_ref)` vira taxa angular desejada por um ganho P, como no PX4. A atitude desejada vem da direção do empuxo e do rumo (Mellinger & Kumar, 2011).
+- **Motivo:** sem gimbal lock, caminho mais curto, e o erro já sai no referencial do corpo, que é onde o laço de taxa trabalha.
+- **Alternativas:** PID em ângulos de Euler (mais intuitivo, mas quebra perto de 90° de arfagem e mistura eixos em manobras grandes); controle geométrico em SE(3) (Lee et al., 2010), que fica para a Fase 4 se sobrar tempo.
+
+## ADR-012: Modelo dos motores e do arrasto
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** motor como atraso de 1ª ordem na velocidade (τ_m = 20 ms), empuxo `k_F·Ω²` e torque `κ·f`; arrasto linear no corpo. Valores em [fase2-modelo.md](fase2-modelo.md), seção 2.
+- **Motivo:** é o modelo pedido no escopo e o mínimo que faz o atraso do motor limitar o laço de taxa, como num drone real. τ_m e o arrasto são estimativas; o resto vem de Förster (2015).
+
+## ADR-013: Ganhos da cascata 3D com integrador na velocidade
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** posição P → velocidade PI → atitude P → taxa PID (D pequeno). O integrador na velocidade fica ligado por padrão (ki = 1 em x/y, 2 em z), diferente do ADR-009 da Fase 1.
+- **Motivo:** com a banda de posição mais baixa (limitada pelo atraso do motor), 20% de carga sem integrador deixaria 0,33 m de erro. No laço de velocidade o integrador quase não causa sobressinal (~1% no degrau de 1 m).
+
 ---
 
 ## Decisões em aberto
 
-| #   | Decisão                       | Quando decidir | Recomendação inicial                                 |
-| --- | ----------------------------- | -------------- | ---------------------------------------------------- |
-| D2  | Biblioteca de matemática      | Fase 2         | Própria e pequena                                    |
-| D4  | Lei de controle de atitude    | Fase 2         | Erro por quatérnio; geométrico SE(3) se sobrar tempo |
-| D5  | Resolução da grade de voxels  | Fase 3         | Fixa e configurável; octree só se precisar           |
-| D6  | Planejador global             | Fase 3         | A\* primeiro                                         |
-| D7  | Gerador de trajetória         | Fase 4         | Minimum jerk/snap por segmentos                      |
-| D8  | Estratégia de desvio dinâmico | Fase 5         | Replanejamento rápido + camada reativa local         |
-| D9  | Comportamento dos obstáculos  | Fase 5         | Waypoints aleatórios com seed, depois boids          |
-| D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP                                      |
-| D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)                 |
+| #   | Decisão                       | Quando decidir | Recomendação inicial                         |
+| --- | ----------------------------- | -------------- | -------------------------------------------- |
+| D5  | Resolução da grade de voxels  | Fase 3         | Fixa e configurável; octree só se precisar   |
+| D6  | Planejador global             | Fase 3         | A\* primeiro                                 |
+| D7  | Gerador de trajetória         | Fase 4         | Minimum jerk/snap por segmentos              |
+| D8  | Estratégia de desvio dinâmico | Fase 5         | Replanejamento rápido + camada reativa local |
+| D9  | Comportamento dos obstáculos  | Fase 5         | Waypoints aleatórios com seed, depois boids  |
+| D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP (a Fase 2 segue assim)       |
+| D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)         |
