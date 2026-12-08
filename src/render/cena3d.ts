@@ -248,15 +248,21 @@ export class Cena3D {
     this.orbita.update();
   }
 
+  /** Raio que sai da câmera ativa e passa pelo pixel (x, y) da janela. */
+  raioDoPixel(x: number, y: number): Raycaster {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    const raio = new Raycaster();
+    raio.setFromCamera(ndc, this.cameraAtiva);
+    return raio;
+  }
+
   /**
    * Ponto do chão (z = 0, em ENU) sob o pixel (x, y) do canvas, ou null se o
    * raio não toca o chão (olhando para o céu).
    */
   pontoNoChao(x: number, y: number): Vec3ENU | null {
-    const r = this.renderer.domElement.getBoundingClientRect();
-    const ndc = new Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
-    const raio = new Raycaster();
-    raio.setFromCamera(ndc, this.cameraAtiva);
+    const raio = this.raioDoPixel(x, y);
     const p = new Vector3();
     if (!raio.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), p)) return null;
     return posicaoThreeParaEnu(p.x, p.y, p.z);

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fase 3: mapa e navegação autônoma · Simulador de Drone</title>
+  </head>
+  <body class="fase3">
+    <main>
+      <section class="area-cena" id="area-cena">
+        <div class="legenda">
+          <h1>Fase 3: mapa de voxels e A*</h1>
+          <p>
+            <b>V</b> voar · <b>P</b> só planejar · <b>R</b> parar · <b>C</b> câmera ·
+            <b>espaço</b> pausa
+          </p>
+          <p>
+            Ferramentas: <b>B</b> blocos · <b>X</b> apagar · <b>S</b> largada (verde) ·
+            <b>G</b> chegada (vermelha) · <b>Q</b> só câmera. Com uma ferramenta ativa, o botão
+            esquerdo desenha (dá para arrastar) e o direito gira a câmera.
+          </p>
+          <p class="nota">
+            Linha azul: waypoints. Cinza: caminho na grade. Pontos: células expandidas pelo A* (azul
+            = primeiras, amarelo = últimas). Laranja: margem de segurança.
+            <a href="./index.html">Hello world</a> · <a href="./fase1.html">Fase 1</a> ·
+            <a href="./fase2.html">Fase 2</a>
+          </p>
+          <p id="status"></p>
+          <p id="info"></p>
+        </div>
+      </section>
+      <aside>
+        <div id="gui"></div>
+        <div id="graficos"></div>
+      </aside>
+    </main>
+    <script type="module" src="./src/ui/fase3.ts"></script>
+  </body>
+</html>

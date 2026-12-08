@@ -21,6 +21,8 @@ import {
   type EstadoQuad,
   type ParametrosQuad,
 } from '../physics/quadricoptero';
+import { voxelEmColisao, RAIO_COLISAO_CRAZYFLIE } from '../world/colisao';
+import type { GradeVoxels, Indice3 } from '../world/gradeVoxels';
 import { Missao, type Waypoint } from './missao';
 
 /**
@@ -102,6 +104,15 @@ export class Simulador3D {
   vento_W: Vec3 = ZERO;
   private empurrao_W: Vec3 = ZERO;
   private empurraoAte = 0;
+  /**
+   * Mundo VERDADEIRO de voxels (Fase 3), usado só pela física para detectar
+   * colisão. O planejador nunca lê daqui; ele recebe o mapa de crença.
+   */
+  mundo: GradeVoxels | null = null;
+  /** raio da esfera que envolve o drone, m */
+  raioColisao = RAIO_COLISAO_CRAZYFLIE;
+  /** primeira colisão desde o último reinício; o drone para (congela) quando bate */
+  colisao: { tempo: number; pos_W: Vec3; voxel: Indice3 } | null = null;
 
   constructor(
     public config: ConfigSimulador3D = {
@@ -122,6 +133,7 @@ export class Simulador3D {
     this.passos = 0;
     this.noChao = inicial.pos_W.z <= 0;
     this.empurrao_W = ZERO;
+    this.colisao = null;
     this.psiRefManual = guinada(inicial.q_WB);
     this.controle.reiniciar();
     this.missao?.reiniciar();
@@ -138,8 +150,8 @@ export class Simulador3D {
     this.controle.reiniciar();
   }
 
-  definirMissao(pontos: Waypoint[] | null): void {
-    this.missao = pontos ? new Missao(pontos) : null;
+  definirMissao(pontos: Waypoint[] | Missao | null): void {
+    this.missao = pontos === null || pontos instanceof Missao ? pontos : new Missao(pontos);
   }
 
   /** Força externa constante por `duracao` s (um "tapa" no drone). */
@@ -163,6 +175,8 @@ export class Simulador3D {
   }
 
   passo(): void {
+    // Depois de bater, o drone fica parado onde bateu (não é um modelo de impacto).
+    if (this.colisao) return;
     const p = this.config.parametros;
     const pc = this.config.parametrosControle;
     const c = this.controle;
@@ -219,6 +233,15 @@ export class Simulador3D {
     this.noChao = chao.noChao;
     this.tempo += dt;
     this.passos++;
+
+    if (this.mundo) {
+      const voxel = voxelEmColisao(this.mundo, this.estado.pos_W, this.raioColisao);
+      if (voxel) {
+        this.colisao = { tempo: this.tempo, pos_W: this.estado.pos_W, voxel };
+        this.modo = 'desarmado';
+        this.controle.desarmar();
+      }
+    }
   }
 
   avancar(n: number): void {
