@@ -24,6 +24,7 @@ import {
 import { voxelEmColisao, RAIO_COLISAO_CRAZYFLIE } from '../world/colisao';
 import type { GradeVoxels, Indice3 } from '../world/gradeVoxels';
 import { Missao, type Waypoint } from './missao';
+import type { SeguidorTrajetoria } from './seguidorTrajetoria';
 
 /**
  * Laço de simulação da Fase 2, sem navegador.
@@ -81,6 +82,7 @@ export const CANAIS_3D = [
   'f4',
   'fMax',
   'vel',
+  'velRef',
 ] as const;
 export type Canal3D = (typeof CANAIS_3D)[number];
 
@@ -97,6 +99,8 @@ export class Simulador3D {
   alvo: ReferenciaPosicao = { pos_W: vec3(0, 0, 1), psi: 0 };
   /** missão de waypoints; quando existe, substitui o alvo */
   missao: Missao | null = null;
+  /** trajetória suave da Fase 4; quando existe, substitui a missão e o alvo */
+  trajetoria: SeguidorTrajetoria | null = null;
   manches: Manches = { ...MANCHES_NEUTROS };
   /** guinada de referência do modo ângulo (integrada a partir do manche) */
   psiRefManual = 0;
@@ -137,6 +141,7 @@ export class Simulador3D {
     this.psiRefManual = guinada(inicial.q_WB);
     this.controle.reiniciar();
     this.missao?.reiniciar();
+    this.trajetoria?.reiniciar();
   }
 
   /** Troca de modo sem solavanco: o modo ângulo começa no rumo atual. */
@@ -144,7 +149,7 @@ export class Simulador3D {
     if (modo === this.modo) return;
     this.modo = modo;
     this.psiRefManual = guinada(this.estado.q_WB);
-    if (modo === 'posicao' && !this.missao) {
+    if (modo === 'posicao' && !this.missao && !this.trajetoria) {
       this.alvo = { pos_W: this.estado.pos_W, psi: this.psiRefManual };
     }
     this.controle.reiniciar();
@@ -152,6 +157,12 @@ export class Simulador3D {
 
   definirMissao(pontos: Waypoint[] | Missao | null): void {
     this.missao = pontos === null || pontos instanceof Missao ? pontos : new Missao(pontos);
+    if (this.missao) this.trajetoria = null;
+  }
+
+  definirTrajetoria(seguidor: SeguidorTrajetoria | null): void {
+    this.trajetoria = seguidor;
+    if (seguidor) this.missao = null;
   }
 
   /** Força externa constante por `duracao` s (um "tapa" no drone). */
@@ -162,6 +173,7 @@ export class Simulador3D {
 
   /** Referência que o laço de posição está seguindo agora. */
   get referenciaAtual(): ReferenciaPosicao {
+    if (this.trajetoria) return this.trajetoria.referencia;
     const wp = this.missao?.atual;
     return wp ? { pos_W: wp.pos_W, psi: wp.psi } : this.alvo;
   }
@@ -189,7 +201,11 @@ export class Simulador3D {
       if (this.passos % DIVISOR_POSICAO_3D === 0) {
         const dtPos = dt * DIVISOR_POSICAO_3D;
         if (this.modo === 'posicao') {
-          this.missao?.atualizar(this.estado.pos_W, this.estado.vel_W, dtPos);
+          if (this.trajetoria) {
+            this.trajetoria.atualizar(this.tempo, this.estado.pos_W, this.estado.vel_W);
+          } else {
+            this.missao?.atualizar(this.estado.pos_W, this.estado.vel_W, dtPos);
+          }
           c.atualizarPosicao(this.estado, this.referenciaAtual, pc, dtPos);
         } else if (this.modo === 'angulo') {
           const r = referenciaAngulo(
@@ -253,7 +269,9 @@ export class Simulador3D {
     const c = this.controle.comandos;
     const e = paraEuler(s.q_WB);
     const eRef = paraEuler(c.qRef_WB);
-    const ref = this.referenciaAtual.pos_W;
+    const refCompleta = this.referenciaAtual;
+    const ref = refCompleta.pos_W;
+    const vr = refCompleta.vel_W;
     const f = empuxos(s.motores, this.config.parametros);
     return {
       t: this.tempo,
@@ -281,6 +299,7 @@ export class Simulador3D {
       f4: f[3],
       fMax: empuxoMaxMotor(this.config.parametros),
       vel: Math.hypot(s.vel_W.x, s.vel_W.y, s.vel_W.z),
+      velRef: vr ? Math.hypot(vr.x, vr.y, vr.z) : 0,
     };
   }
 }

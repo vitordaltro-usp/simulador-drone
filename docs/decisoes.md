@@ -124,13 +124,36 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 - **Motivo:** caixa em vez de esfera simplifica a inflação e a linha de visada e é um pouco mais conservadora nos cantos. Parar nos cantos faz o controlador seguir quase uma reta entre os pontos, que é o que o planejador garantiu; a folga mínima medida no labirinto foi 0,18 m. A trajetória suave é a Fase 4.
 - **Alternativas:** inflação esférica (cantos arredondados, um pouco menos conservadora); campo de distância (EDT) com custo por proximidade no A\*; seguir o caminho sem parar (rápido, mas cortaria as curvas sem uma trajetória planejada).
 
+## ADR-017: Trajetória minimum snap por trechos (D7)
+
+- **Data:** 08/12/2026
+- **Status:** Aceita (escolhida pelo Vitor em 08/12/2026)
+- **Decisão:** polinômio de grau 7 por trecho entre waypoints, minimizando ∫‖snap‖², parado nas pontas, resolvido como sistema linear (continuidade até a 6ª derivada). O mesmo código faz minimum jerk (grau 5), selecionável na página. Detalhes em [fase4-trajetoria.md](fase4-trajetoria.md), seção 2.
+- **Motivo:** é a base do escopo (Mellinger & Kumar 2011). O snap está ligado à variação do torque, então a trajetória poupa os motores; e a forma fechada (sistema linear) dispensa um otimizador.
+- **Alternativas:** minimum jerk (mais simples, um pouco mais rápido com os mesmos limites, menos suave); primitivas de Mueller et al. (2015), um trecho por vez, ótimas para replanejar na Fase 5 mas sem otimizar o percurso inteiro.
+
+## ADR-018: Alocação de tempo por escala e limites padrão da trajetória
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** tempos iniciais por perfil trapezoidal, segmentos retos divididos em pedaços de até 1 m, 8 rodadas de ajuste local por trecho e escala global de tempo para encostar no limite; empuxo e inclinação ajustados aos poucos. Limites padrão 3 m/s, 5 m/s², 30°, 75% do empuxo máximo. Correção de colisão por inserção do ponto médio (Richter et al. 2016), até 10 rodadas.
+- **Motivo:** simples de explicar e de testar, e escalar o tempo preserva o caminho. No labirinto o voo ficou ~40% mais rápido que parando, sem violar os limites.
+- **Alternativas:** otimizar tempo e snap juntos (Richter et al. 2016; gradiente nos Tᵢ), mais rápido mas bem mais complexo; corredores seguros (Liu et al. 2017).
+
+## ADR-019: Feedforward por planicidade diferencial e compensação de arrasto
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** o seguidor passa velocidade, aceleração, jerk e ψ̇ ao controlador. O jerk vira taxa angular (p, q) pela planicidade diferencial; ψ̇ vira r. A velocidade da trajetória também gera uma aceleração extra que cancela o arrasto linear do modelo nominal. Guinada acompanhando a velocidade horizontal.
+- **Motivo:** sem feedforward o drone fica ~2 m atrás da referência e bate; sem a compensação de arrasto fica ~20 cm atrás. Com os dois, o erro máximo nos cenários prontos ficou em 4–6 cm.
+- **Alternativas:** controle geométrico em SE(3) (Lee et al. 2010), que usa as mesmas grandezas de forma mais completa; deixar o integrador da velocidade compensar o arrasto (mais lento e com atraso nas curvas).
+
 ---
 
 ## Decisões em aberto
 
 | #   | Decisão                       | Quando decidir | Recomendação inicial                         |
 | --- | ----------------------------- | -------------- | -------------------------------------------- |
-| D7  | Gerador de trajetória         | Fase 4         | Minimum jerk/snap por segmentos              |
 | D8  | Estratégia de desvio dinâmico | Fase 5         | Replanejamento rápido + camada reativa local |
 | D9  | Comportamento dos obstáculos  | Fase 5         | Waypoints aleatórios com seed, depois boids  |
 | D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP (a Fase 2 segue assim)       |

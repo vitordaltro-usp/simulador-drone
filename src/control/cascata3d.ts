@@ -3,9 +3,12 @@ import {
   cross,
   dot,
   escala,
+  EX,
+  EY,
   EZ,
   hadamard,
   limitarNorma,
+  norma,
   normalizar,
   saturarComp,
   soma,
@@ -105,8 +108,12 @@ export interface ReferenciaPosicao {
   pos_W: Vec3;
   vel_W?: Vec3;
   acel_W?: Vec3;
+  /** jerk da trajetória (Fase 4): vira feedforward de taxa angular */
+  jerk_W?: Vec3;
   /** guinada desejada, rad */
   psi: number;
+  /** derivada da guinada desejada, rad/s (feedforward de r) */
+  psiPonto?: number;
 }
 
 /** O que cada laço pediu no último ciclo (telemetria). */
@@ -115,6 +122,8 @@ export interface ComandosCascata3D {
   acelRef_W: Vec3;
   qRef_WB: Quat;
   omegaRef_B: Vec3;
+  /** parte de omegaRef_B que veio da trajetória (planicidade diferencial), rad/s */
+  omegaFF_B: Vec3;
   alfaRef_B: Vec3;
   /** empuxo total pedido, N */
   T: number;
@@ -132,6 +141,7 @@ function comandosZerados(): ComandosCascata3D {
     acelRef_W: ZERO,
     qRef_WB: { w: 1, x: 0, y: 0, z: 0 },
     omegaRef_B: ZERO,
+    omegaFF_B: ZERO,
     alfaRef_B: ZERO,
     T: 0,
     tau_B: ZERO,
@@ -170,6 +180,43 @@ export function atitudeDeEmpuxo(b3: Vec3, psi: number): Quat {
 export function erroAtitude(q_WB: Quat, qRef_WB: Quat): Vec3 {
   const qe = mul(conj(q_WB), qRef_WB);
   return escala(vetorial(qe), qe.w < 0 ? -2 : 2);
+}
+
+/**
+ * Feedforward de taxa angular por planicidade diferencial (Mellinger & Kumar
+ * 2011, seção III): a taxa que o corpo precisa ter para seguir o jerk da
+ * trajetória sem esperar o erro de atitude aparecer.
+ *
+ * O empuxo por massa é a_T·b₃ = a + g·ẑ. Derivando no tempo:
+ *     j = ȧ_T·b₃ + a_T·(ω × b₃)
+ * A parte de j perpendicular a b₃ só pode vir da rotação do corpo:
+ *     h_ω = (j − (b₃·j)·b₃) / a_T = ω × b₃
+ * e, escrevendo ω = p·b₁ + q·b₂ + r·b₃, temos ω × b₃ = q·b₁ − p·b₂, logo
+ *     p = −h_ω·b₂      q = h_ω·b₁
+ * A guinada entra só no eixo r: r = ψ̇·(ẑ·b₃).
+ *
+ * @param qRef_WB  atitude desejada (dá b₁, b₂, b₃)
+ * @param aT       empuxo por massa desejado, m/s²
+ */
+export function taxaDePlanicidade(
+  qRef_WB: Quat,
+  aT: number,
+  jerk_W: Vec3 | undefined,
+  psiPonto = 0,
+): Vec3 {
+  const b1 = girar(qRef_WB, EX);
+  const b2 = girar(qRef_WB, EY);
+  const b3 = girar(qRef_WB, EZ);
+  const r = psiPonto * b3.z;
+  if (!jerk_W || aT < 1e-6) return vec3(0, 0, r);
+  const hw = escala(sub(jerk_W, escala(b3, dot(b3, jerk_W))), 1 / aT);
+  return vec3(-dot(hw, b2), dot(hw, b1), r);
+}
+
+/** Aceleração necessária para vencer o arrasto linear do corpo a uma velocidade `vel_W`. */
+export function aceleracaoArrasto(q_WB: Quat, vel_W: Vec3, p: ParametrosQuad): Vec3 {
+  const v_B = girar(conj(q_WB), vel_W);
+  return escala(girar(q_WB, hadamard(p.arrasto, v_B)), 1 / p.massa);
 }
 
 export class ControladorQuad {
@@ -223,6 +270,10 @@ export class ControladorQuad {
       pz.atualizar(erroVel.z, 0, dt),
     );
     acel = soma(acel, ref.acel_W ?? ZERO);
+    // Fase 4: compensa o arrasto que a velocidade da trajetória vai causar
+    // (modelo nominal D_B = −c ⊙ v_B). Sem isto o drone fica sempre um pouco
+    // atrás da referência, esperando o integrador "descobrir" o arrasto.
+    if (ref.vel_W) acel = soma(acel, aceleracaoArrasto(s.q_WB, ref.vel_W, p));
     const aH = limitarNorma(vec3(acel.x, acel.y, 0), l.acelHorizontalMax);
     acel = vec3(aH.x, aH.y, Math.min(l.acelSubidaMax, Math.max(-l.acelDescidaMax, acel.z)));
 
@@ -235,7 +286,9 @@ export class ControladorQuad {
     F = vec3(Fh.x, Fh.y, F.z);
 
     const b3Ref = normalizar(F);
-    this.comandos.qRef_WB = atitudeDeEmpuxo(b3Ref, ref.psi);
+    const qRef = atitudeDeEmpuxo(b3Ref, ref.psi);
+    this.comandos.qRef_WB = qRef;
+    this.comandos.omegaFF_B = taxaDePlanicidade(qRef, norma(F) / p.massa, ref.jerk_W, ref.psiPonto);
     // Empuxo: projeção de F no eixo z ATUAL do corpo (se ainda não inclinou
     // o bastante, não adianta empurrar na direção errada).
     const b3 = girar(s.q_WB, EZ);
@@ -247,13 +300,18 @@ export class ControladorQuad {
   /** Modo ângulo/manual: o piloto define a atitude e o empuxo diretamente. */
   definirAtitude(qRef_WB: Quat, T: number): void {
     this.comandos.qRef_WB = qRef_WB;
+    this.comandos.omegaFF_B = ZERO;
     this.comandos.T = T;
   }
 
-  /** Laço de atitude: erro por quatérnio (D4) → taxa angular desejada no corpo. */
+  /**
+   * Laço de atitude: erro por quatérnio (D4) → taxa angular desejada no corpo,
+   * mais o feedforward de taxa da trajetória (zero fora da Fase 4).
+   */
   atualizarAtitude(s: EstadoQuad): void {
     const e = erroAtitude(s.q_WB, this.comandos.qRef_WB);
-    this.comandos.omegaRef_B = saturarComp(hadamard(this.ganhosAtitude, e), this.limites.taxaMax);
+    const omega = soma(hadamard(this.ganhosAtitude, e), this.comandos.omegaFF_B);
+    this.comandos.omegaRef_B = saturarComp(omega, this.limites.taxaMax);
   }
 
   /** Modo acro: o piloto define a taxa angular e o empuxo diretamente. */

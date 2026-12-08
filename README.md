@@ -6,6 +6,7 @@ Simulador de quadricóptero autônomo que roda inteiro no navegador: física 6-D
 
 - [`fase2.html`](https://vitordaltro-usp.github.io/simulador-drone/fase2.html): quadricóptero 3D com controle em cascata, missão de waypoints, pilotagem manual (ângulo e acro, teclado ou gamepad), três câmeras e telemetria
 - [`fase3.html`](https://vitordaltro-usp.github.io/simulador-drone/fase3.html): editor de mapa de voxels, A* 3D com margem de segurança e simplificação do caminho, voo autônomo até a chegada e detecção de colisão
+- [`fase4.html`](https://vitordaltro-usp.github.io/simulador-drone/fase4.html): trajetória minimum snap pelos waypoints do A*, nos limites físicos (velocidade, aceleração, empuxo, inclinação), com feedforward por planicidade diferencial; compara com o voo parando da Fase 3
 - [`fase1.html`](https://vitordaltro-usp.github.io/simulador-drone/fase1.html): drone planar seguindo o mouse, com sliders de ganhos e telemetria ao vivo
 - [`index.html`](https://vitordaltro-usp.github.io/simulador-drone/): hello world 3D da Fase 0, com as convenções de eixos e motores
 
@@ -49,6 +50,7 @@ As pastas do núcleo (`core` a `sim`) não podem usar Three.js, DOM nem `Math.ra
 - [Fase 1: modelo e controle](docs/fase1-modelo.md): equações, ganhos e experimentos
 - [Fase 2: modelo e controle 3D](docs/fase2-modelo.md): 6-DOF, mixer, cascata, validação e experimentos
 - [Fase 3: mapa e planejamento](docs/fase3-planejamento.md): voxels, inflação, A* passo a passo, linha de visada e experimentos
+- [Fase 4: trajetória suave](docs/fase4-trajetoria.md): minimum snap como sistema linear, alocação de tempo, correção de colisão e feedforward
 
 A solução de referência da física (seção 9 do escopo) fica em `tools/referencia_quad.py` (Python + SciPy); o resultado salvo em `tests/fixtures/` é comparado com o simulador nos testes.
 
