@@ -135,7 +135,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-018: Alocação de tempo por escala e limites padrão da trajetória
 
 - **Data:** 08/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** tempos iniciais por perfil trapezoidal, segmentos retos divididos em pedaços de até 1 m, 8 rodadas de ajuste local por trecho e escala global de tempo para encostar no limite; empuxo e inclinação ajustados aos poucos. Limites padrão 3 m/s, 5 m/s², 30°, 75% do empuxo máximo. Correção de colisão por inserção do ponto médio (Richter et al. 2016), até 10 rodadas.
 - **Motivo:** simples de explicar e de testar, e escalar o tempo preserva o caminho. No labirinto o voo ficou ~40% mais rápido que parando, sem violar os limites.
 - **Alternativas:** otimizar tempo e snap juntos (Richter et al. 2016; gradiente nos Tᵢ), mais rápido mas bem mais complexo; corredores seguros (Liu et al. 2017).
@@ -143,7 +143,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-019: Feedforward por planicidade diferencial e compensação de arrasto
 
 - **Data:** 08/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** o seguidor passa velocidade, aceleração, jerk e ψ̇ ao controlador. O jerk vira taxa angular (p, q) pela planicidade diferencial; ψ̇ vira r. A velocidade da trajetória também gera uma aceleração extra que cancela o arrasto linear do modelo nominal. Guinada acompanhando a velocidade horizontal.
 - **Motivo:** sem feedforward o drone fica ~2 m atrás da referência e bate; sem a compensação de arrasto fica ~20 cm atrás. Com os dois, o erro máximo nos cenários prontos ficou em 4–6 cm.
 - **Alternativas:** controle geométrico em SE(3) (Lee et al. 2010), que usa as mesmas grandezas de forma mais completa; deixar o integrador da velocidade compensar o arrasto (mais lento e com atraso nas curvas).
