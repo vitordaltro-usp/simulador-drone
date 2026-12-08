@@ -178,7 +178,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 
 | #   | Decisão                       | Quando decidir | Recomendação inicial                   |
 | --- | ----------------------------- | -------------- | -------------------------------------- |
-| D8  | Estratégia de desvio dinâmico | Fase 5         | Proposta: ADR-020 (aguardando o Vitor) |
+| D8  | Estratégia de desvio dinâmico | Fase 5         | Decidido (08/12): ADR-020              |
 | D9  | Comportamento dos obstáculos  | Fase 5         | Decidido (08/12): ADR-021              |
 | D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP (a Fase 2 segue assim) |
 | D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)   |
