@@ -159,7 +159,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-021: Obstáculos dinâmicos com waypoints aleatórios e seed (D9)
 
 - **Data:** 08/12/2026
-- **Status:** Proposta (aguardando o Vitor)
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** pássaros (esfera de 15 cm, voando entre 0,6 e 2,4 m) e pessoas (cápsula de 25 cm × 1,70 m, andando no chão) que sorteiam um destino livre, vão em linha reta com velocidade sorteada, às vezes param, e sorteiam outro. Não atravessam paredes, ignoram o drone e evitam parar na largada e na chegada. Três níveis (fácil: 2 + 1; médio: 4 + 2; difícil: 7 + 4, com velocidades até 1,6 m/s). Tudo com seed: mesma seed, mesmo episódio. "Gerar surpresa" cria um pássaro mirando onde o drone vai estar daqui a ~2 s.
 - **Motivo:** recomendação do escopo. É simples, reprodutível (dá para rever uma falha pela seed) e o movimento retilíneo por trechos combina com a previsão por velocidade constante, o que deixa as falhas fáceis de entender (quase todas vêm de mudanças de direção ou de obstáculos que aparecem atrás de uma quina).
 - **Alternativas:** _boids_ (bando com coesão/separação/alinhamento; mais bonito e mais difícil de prever, fica para um nível "bando"); roteiros fixos (bons para testes de regressão); agentes que reagem ao drone.
@@ -167,7 +167,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-022: Sensor de alcance, rastreador α-β e previsão por velocidade constante
 
 - **Data:** 08/12/2026
-- **Status:** Proposta (aguardando o Vitor)
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** sensor a 20 Hz que vê os agentes a até 5 m (da superfície) com linha de visada livre, com ruído gaussiano opcional. Ele já entrega o tipo e um id (associação de dados perfeita). Rastreador α-β (α = 0,7, β = 0,4) por id, que esquece a trilha depois de 1 s sem medida. Previsão: p(t) = p̂ + v̂·(t − t₀). O seguidor de trajetória passa a limitar a guinada a 1,5 rad/s (vale também para a Fase 4).
 - **Motivo:** é o mínimo para o desvio funcionar e ser explicável, antes do LIDAR da Fase 6. O limite de guinada veio de uma falha encontrada no benchmark: quando o replanejamento manda o drone "dar ré", o rumo pularia 180° de uma vez, e um erro de guinada tão grande atrapalha o controle da inclinação (o erro de atitude por quatérnio mistura os eixos); o drone saía da trajetória e batia.
 - **Alternativas:** filtro de Kalman com modelo de velocidade constante (ganhos que se adaptam ao ruído; o α-β é o caso de regime permanente dele); associação de dados por vizinho mais próximo ou JPDA (necessária na Fase 6, quando o LIDAR devolver só pontos); previsão com aceleração constante (reage melhor a curvas, mas amplifica o ruído).
@@ -179,6 +179,6 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 | #   | Decisão                       | Quando decidir | Recomendação inicial                   |
 | --- | ----------------------------- | -------------- | -------------------------------------- |
 | D8  | Estratégia de desvio dinâmico | Fase 5         | Proposta: ADR-020 (aguardando o Vitor) |
-| D9  | Comportamento dos obstáculos  | Fase 5         | Proposta: ADR-021 (aguardando o Vitor) |
+| D9  | Comportamento dos obstáculos  | Fase 5         | Decidido (08/12): ADR-021              |
 | D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP (a Fase 2 segue assim) |
 | D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)   |
