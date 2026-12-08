@@ -1,4 +1,14 @@
+import { LIMITES_3D_PADRAO, type LimitesCascata3D } from '../control/cascata3d';
 import { vec3, type Vec3 } from '../core/vec3';
+import { G } from '../physics/quadricoptero';
+import type { LimitesTrajetoria } from '../planning/limitesTrajetoria';
+import {
+  OPCOES_TRAJETORIA_PADRAO,
+  trajetoriaSegura,
+  type OpcoesTrajetoriaSegura,
+  type ResultadoTrajetoria,
+} from '../planning/trajetoriaSegura';
+import { SeguidorTrajetoria } from './seguidorTrajetoria';
 import { estadoInicialQuad, type EstadoQuad } from '../physics/quadricoptero';
 import { segmentoLivre } from '../planning/linhaDeVisada';
 import { planejar, type OpcoesPlanejador, type Plano } from '../planning/planejador';
@@ -15,8 +25,9 @@ import type { Simulador3D } from './simulador3d';
  *      │                                                                 │
  *      └──► sim.mundo (só para a colisão)            laço de posição ◄───┘
  *
- * O drone segue os waypoints parando em cada um (a missão da Fase 2). A
- * trajetória suave, sem parar, é a Fase 4.
+ * Dois jeitos de seguir os waypoints:
+ *   iniciarVoo       parando em cada um (a missão da Fase 2), como na Fase 3;
+ *   iniciarVooSuave  trajetória minimum snap sem parar (Fase 4).
  */
 
 /** Critério de chegada em cada waypoint: bem apertado, para não cortar a curva. */
@@ -69,7 +80,75 @@ export function iniciarVoo(
     return plano;
   }
   const { raio, velMax, espera } = MISSAO_NAVEGACAO;
+  sim.controle.limites = { ...LIMITES_3D_PADRAO };
   sim.definirMissao(new Missao(waypointsComRumo(plano.waypoints_W), raio, velMax, espera, false));
   sim.mudarModo('posicao');
   return plano;
+}
+
+const RAD = Math.PI / 180;
+
+/**
+ * Limites do controlador para seguir uma trajetória com estes limites: um
+ * pouco acima dos da trajetória, para sobrar espaço para o laço corrigir
+ * erros (senão a saturação come a correção justo nas curvas).
+ */
+export function limitesControleParaTrajetoria(l: LimitesTrajetoria): LimitesCascata3D {
+  const p = LIMITES_3D_PADRAO;
+  return {
+    ...p,
+    velHorizontalMax: Math.max(p.velHorizontalMax, l.vMax + 1),
+    velSubidaMax: Math.max(p.velSubidaMax, l.vMax + 0.5),
+    velDescidaMax: Math.max(p.velDescidaMax, l.vMax + 0.5),
+    acelHorizontalMax: Math.max(p.acelHorizontalMax, l.aMax + 3),
+    acelSubidaMax: Math.max(p.acelSubidaMax, l.aMax + 3),
+    acelDescidaMax: Math.min(G - 1, Math.max(p.acelDescidaMax, l.aMax + 1)),
+    inclinacaoMax: Math.min(60 * RAD, Math.max(p.inclinacaoMax, l.inclinacaoMax + 10 * RAD)),
+  };
+}
+
+export interface VooSuave {
+  plano: Plano;
+  /** null se o planejador falhou */
+  trajetoria: ResultadoTrajetoria | null;
+}
+
+/**
+ * Fase 4: planeja (A* + linha de visada, como na Fase 3), gera a trajetória
+ * minimum snap pelos waypoints, corrige colisões e entrega ao simulador.
+ * Tudo usando só o mapa de crença.
+ */
+export function iniciarVooSuave(
+  sim: Simulador3D,
+  cenario: Cenario,
+  opcoes: Partial<OpcoesPlanejador> = {},
+  opcoesTrajetoria: Partial<OpcoesTrajetoriaSegura> = {},
+  feedforward = true,
+): VooSuave {
+  const crenca = cenario.mundo.clonar();
+  const plano = planejar(crenca, cenario.largada, cenario.chegada, opcoes);
+  sim.mundo = cenario.mundo;
+  const margem = opcoes.margem ?? 0.15;
+  const chao = opcoes.chao ?? true;
+  sim.reiniciar(estadoInicialCenario(cenario, margem));
+  if (plano.motivo !== 'ok') {
+    sim.definirMissao(null);
+    sim.definirTrajetoria(null);
+    sim.alvo = { pos_W: sim.estado.pos_W, psi: 0 };
+    return { plano, trajetoria: null };
+  }
+  const ot = { ...OPCOES_TRAJETORIA_PADRAO, ...opcoesTrajetoria };
+  const pontos =
+    plano.waypoints_W.length >= 2
+      ? plano.waypoints_W
+      : [plano.waypoints_W[0]!, plano.waypoints_W[0]!];
+  const resultado = trajetoriaSegura(
+    pontos,
+    (a, b) => segmentoLivre(crenca, margem, a, b, chao),
+    ot,
+  );
+  sim.controle.limites = limitesControleParaTrajetoria(ot.limites);
+  sim.definirTrajetoria(new SeguidorTrajetoria(resultado.trajetoria, feedforward));
+  sim.mudarModo('posicao');
+  return { plano, trajetoria: resultado };
 }
