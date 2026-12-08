@@ -19,7 +19,8 @@ import {
  *   2: trás-esquerda   CCW      4: trás-direita    CW
  */
 
-const BRACO = 0.12; // m, do centro ao eixo do motor (apenas visual)
+export const BRACO_VISUAL = 0.12; // m, do centro ao eixo do motor (apenas visual)
+const BRACO = BRACO_VISUAL;
 const D = BRACO * Math.SQRT1_2;
 
 export type SentidoGiro = 'CW' | 'CCW';
@@ -42,8 +43,11 @@ const COR_CCW = 0x00a2c7;
 
 export interface DroneVisual {
   raiz: Group;
-  /** Gira as hélices (só efeito visual), no sentido correto de cada motor. */
-  girarHelices(dt: number): void;
+  /**
+   * Gira as hélices (só efeito visual), no sentido correto de cada motor.
+   * `velocidades` (rad/s, M1–M4) é opcional; sem ela, giram devagar e iguais.
+   */
+  girarHelices(dt: number, velocidades?: readonly number[]): void;
 }
 
 export function criarDroneVisual(): DroneVisual {
@@ -93,8 +97,14 @@ export function criarDroneVisual(): DroneVisual {
 
   return {
     raiz,
-    girarHelices(dt) {
-      for (const h of helices) h.obj.rotation.z += h.sinal * VEL_VISUAL * dt;
+    girarHelices(dt, velocidades) {
+      helices.forEach((h, i) => {
+        // A hélice real gira a milhares de rad/s; na tela isso vira um borrão
+        // parado. Uma fração da velocidade real, limitada, ainda mostra quem
+        // está mais rápido e o sentido de giro.
+        const w = velocidades ? Math.min((velocidades[i] ?? 0) * 0.01, 60) : VEL_VISUAL;
+        h.obj.rotation.z += h.sinal * w * dt;
+      });
     },
   };
 }

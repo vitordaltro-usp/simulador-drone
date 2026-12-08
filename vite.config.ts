@@ -6,11 +6,12 @@ export default defineConfig({
   base: './',
   build: {
     chunkSizeWarningLimit: 800, // three.js sozinho passa de 500 kB
-    // Duas páginas: o hello world 3D (Fase 0) e o drone planar (Fase 1).
+    // Uma página por fase: hello world 3D (0), drone planar (1) e quad 3D (2).
     rollupOptions: {
       input: {
         main: 'index.html',
         fase1: 'fase1.html',
+        fase2: 'fase2.html',
       },
     },
   },

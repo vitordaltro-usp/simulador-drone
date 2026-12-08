@@ -2,8 +2,9 @@
 
 Simulador de quadricóptero autônomo que roda inteiro no navegador: física 6-DOF, controle em cascata, planejamento de caminho e desvio de obstáculos. Escopo completo em [docs/escopo.md](docs/escopo.md).
 
-**Status:** Fase 1 (quadricóptero planar 2D). Páginas:
+**Status:** Fase 2 (quadricóptero 3D). Páginas:
 
+- [`fase2.html`](https://vitordaltro-usp.github.io/simulador-drone/fase2.html): quadricóptero 3D com controle em cascata, missão de waypoints, pilotagem manual (ângulo e acro, teclado ou gamepad), três câmeras e telemetria
 - [`fase1.html`](https://vitordaltro-usp.github.io/simulador-drone/fase1.html): drone planar seguindo o mouse, com sliders de ganhos e telemetria ao vivo
 - [`index.html`](https://vitordaltro-usp.github.io/simulador-drone/): hello world 3D da Fase 0, com as convenções de eixos e motores
 
@@ -45,6 +46,9 @@ As pastas do núcleo (`core` a `sim`) não podem usar Three.js, DOM nem `Math.ra
 - [Convenções](docs/convencoes.md): unidades, ENU/FLU, quatérnios, numeração dos motores
 - [Decisões](docs/decisoes.md): registro no formato ADR
 - [Fase 1: modelo e controle](docs/fase1-modelo.md): equações, ganhos e experimentos
+- [Fase 2: modelo e controle 3D](docs/fase2-modelo.md): 6-DOF, mixer, cascata, validação e experimentos
+
+A solução de referência da física (seção 9 do escopo) fica em `tools/referencia_quad.py` (Python + SciPy); o resultado salvo em `tests/fixtures/` é comparado com o simulador nos testes.
 
 ## Deploy
 

@@ -3,6 +3,7 @@ import { Quaternion, Vector3 } from 'three';
 import {
   ROTACAO_ENU_PARA_THREE,
   posicaoEnuParaThree,
+  posicaoThreeParaEnu,
   quaternioEnuParaThree,
 } from '../../src/render/enuParaThree';
 
@@ -17,6 +18,11 @@ describe('ENU → Three.js', () => {
     expect(posicaoEnuParaThree({ x: 1, y: 0, z: 0 })).toEqual([1, 0, -0]); // leste → +x
     expect(posicaoEnuParaThree({ x: 0, y: 1, z: 0 })).toEqual([0, 0, -1]); // norte → -z
     expect(posicaoEnuParaThree({ x: 0, y: 0, z: 1 })).toEqual([0, 1, -0]); // cima → +y
+  });
+
+  it('Three → ENU desfaz ENU → Three', () => {
+    const p = { x: 1.5, y: -2, z: 3.25 };
+    expect(posicaoThreeParaEnu(...posicaoEnuParaThree(p))).toEqual(p);
   });
 
   it('a rotação do grupo-raiz bate com a conversão de posição', () => {
