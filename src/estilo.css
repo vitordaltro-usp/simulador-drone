@@ -50,3 +50,89 @@ canvas {
 .nota {
   color: #9ba1a6;
 }
+
+a {
+  color: #00a2c7;
+}
+
+/* ---------- Fase 1: cena 2D à esquerda, gráficos à direita ---------- */
+
+.fase1 main {
+  display: flex;
+  height: 100%;
+}
+
+.fase1 .area-cena {
+  position: relative;
+  flex: 1 1 60%;
+  min-width: 0;
+}
+
+.fase1 #cena {
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.fase1 #gui .lil-gui.lil-root {
+  --width: 100%;
+  --name-width: 50%;
+}
+
+.fase1 .legenda {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: 340px;
+  padding: 10px 14px;
+  background: rgb(17 21 28 / 80%);
+  border-radius: 8px;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.fase1 .legenda a {
+  pointer-events: auto;
+}
+
+.fase1 .legenda h1 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.fase1 #info {
+  font-variant-numeric: tabular-nums;
+  color: #ffb224;
+}
+
+.fase1 aside {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 40%;
+  max-width: 560px;
+  box-sizing: border-box;
+  background: #0d1117;
+}
+
+/* Painel de parâmetros em cima (rola sozinho), gráficos embaixo. */
+.fase1 #gui {
+  flex: 0 1 auto;
+  max-height: 42%;
+  overflow-y: auto;
+}
+
+.fase1 #graficos {
+  flex: 1 1 0;
+  overflow-y: auto;
+  padding: 4px 8px;
+}
+
+.fase1 .uplot {
+  color: #c9d1d9;
+  font-size: 12px;
+}
+
+.fase1 .u-title {
+  font-size: 13px;
+  font-weight: 600;
+}

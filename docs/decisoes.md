@@ -49,20 +49,39 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 - **Decisão:** `base: './'` no Vite.
 - **Motivo:** o mesmo build funciona em `usuario.github.io/<repo>/` qualquer que seja o nome do repositório (D12 ainda aberta).
 
+## ADR-007: Drone de referência: Crazyflie 2.0 (D1)
+
+- **Data:** 08/12/2026
+- **Status:** Proposta (recomendação do escopo; falta o Vitor confirmar)
+- **Decisão:** parâmetros do Crazyflie 2.0 (27 g, Ixx = 1,395·10⁻⁵ kg·m², braço 46 mm, ~0,148 N por motor), de Förster (2015). Preset "FPV" fica para depois.
+- **Motivo:** parâmetros publicados permitem validar o modelo contra a literatura. Detalhes em [fase1-modelo.md](fase1-modelo.md).
+
+## ADR-008: Integradores: Euler semi-implícito e RK4, RK4 padrão (D3)
+
+- **Data:** 08/12/2026
+- **Status:** Proposta (recomendação do escopo; falta o Vitor confirmar)
+- **Decisão:** os dois implementados em `src/physics/integradores.ts`, selecionáveis na interface; RK4 é o padrão. Passo fixo de 2 ms (500 Hz).
+- **Motivo:** comparar os dois é objetivo de aprendizado; o teste de convergência confirma 1ª e 4ª ordem.
+
+## ADR-009: Ganhos normalizados e PD na posição por padrão
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** os PIDs devolvem acelerações (m/s², rad/s²), não forças, e o laço de posição começa com ki = 0. Anti-windup por integração condicional; mixer com prioridade para o momento.
+- **Motivo:** ganhos independentes da massa e lidos direto como ωn² e 2ζωn; com o peso compensado, o PD não tem erro em regime e evita o sobressinal que o integrador traz. O integrador fica para corrigir erro de modelo (carga, vento).
+
 ---
 
 ## Decisões em aberto
 
-| #   | Decisão                       | Quando decidir | Recomendação inicial                                          |
-| --- | ----------------------------- | -------------- | ------------------------------------------------------------- |
-| D1  | Drone de referência           | Fase 1         | Crazyflie para validar contra a literatura; depois preset FPV |
-| D2  | Biblioteca de matemática      | Fase 2         | Própria e pequena                                             |
-| D3  | Integrador                    | Fase 1         | Implementar Euler semi-implícito e RK4; RK4 como padrão       |
-| D4  | Lei de controle de atitude    | Fase 2         | Erro por quatérnio; geométrico SE(3) se sobrar tempo          |
-| D5  | Resolução da grade de voxels  | Fase 3         | Fixa e configurável; octree só se precisar                    |
-| D6  | Planejador global             | Fase 3         | A\* primeiro                                                  |
-| D7  | Gerador de trajetória         | Fase 4         | Minimum jerk/snap por segmentos                               |
-| D8  | Estratégia de desvio dinâmico | Fase 5         | Replanejamento rápido + camada reativa local                  |
-| D9  | Comportamento dos obstáculos  | Fase 5         | Waypoints aleatórios com seed, depois boids                   |
-| D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP                                               |
-| D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)                          |
+| #   | Decisão                       | Quando decidir | Recomendação inicial                                 |
+| --- | ----------------------------- | -------------- | ---------------------------------------------------- |
+| D2  | Biblioteca de matemática      | Fase 2         | Própria e pequena                                    |
+| D4  | Lei de controle de atitude    | Fase 2         | Erro por quatérnio; geométrico SE(3) se sobrar tempo |
+| D5  | Resolução da grade de voxels  | Fase 3         | Fixa e configurável; octree só se precisar           |
+| D6  | Planejador global             | Fase 3         | A\* primeiro                                         |
+| D7  | Gerador de trajetória         | Fase 4         | Minimum jerk/snap por segmentos                      |
+| D8  | Estratégia de desvio dinâmico | Fase 5         | Replanejamento rápido + camada reativa local         |
+| D9  | Comportamento dos obstáculos  | Fase 5         | Waypoints aleatórios com seed, depois boids          |
+| D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP                                      |
+| D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)                 |

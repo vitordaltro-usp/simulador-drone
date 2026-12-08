@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fase 1: quadricóptero planar · Simulador de Drone</title>
+  </head>
+  <body class="fase1">
+    <main>
+      <section class="area-cena">
+        <canvas id="cena"></canvas>
+        <div class="legenda">
+          <h1>Fase 1: quadricóptero planar</h1>
+          <p>
+            Mova o mouse: o drone segue o alvo verde. Espaço pausa, R reinicia, E dá um empurrão.
+          </p>
+          <p class="nota">
+            Vista de frente (câmera no leste): +y para a direita, z para cima. Drone desenhado 4×
+            maior. <a href="./index.html">Hello world 3D</a>
+          </p>
+          <p id="info"></p>
+        </div>
+      </section>
+      <aside>
+        <div id="gui"></div>
+        <div id="graficos"></div>
+      </aside>
+    </main>
+    <script type="module" src="./src/ui/fase1.ts"></script>
+  </body>
+</html>
