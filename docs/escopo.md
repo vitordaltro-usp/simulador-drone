@@ -176,18 +176,18 @@ Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
 - [x] Controlador em cascata: posição → ângulo → empuxo/torque
 - [x] Saturação dos motores e _anti-windup_
 - [x] Visualização em Canvas 2D, com o drone seguindo o mouse
-- [x] Sliders de ganhos e gráficos de telemetria ao vivo
+- [x] Sliders de ganhos e gráficos de telemetria ao vivo ([PR #1](https://github.com/vitordaltro-usp/simulador-drone/pull/1), em revisão)
 - **Pronto quando:** o drone segue o cursor de forma estável, você consegue explicar o efeito de cada ganho e já viu o sistema ficar instável de propósito.
 
 ### Fase 2 — Dinâmica e controle 3D (≈ 2 semanas)
 
-- [ ] Biblioteca de matemática (ou adoção de uma; ver decisões)
-- [ ] Dinâmica 6-DOF com quatérnios, modelo de motores (atraso de 1ª ordem) e arrasto
-- [ ] Mixer para configuração em X
-- [ ] Controle em cascata completo: posição → atitude → taxa angular
-- [ ] Cena Three.js: drone, chão, câmeras (seguir, livre, FPV)
-- [ ] Modo manual (teclado/gamepad) nos modos "angle" e "acro"
-- [ ] Testes: hover com empuxo = m·g, conservação na ausência de forças, comparação com solução de referência
+- [x] Biblioteca de matemática própria (`src/core`, D2 proposta) ([PR #3](https://github.com/vitordaltro-usp/simulador-drone/pull/3), em revisão)
+- [x] Dinâmica 6-DOF com quatérnios, modelo de motores (atraso de 1ª ordem) e arrasto
+- [x] Mixer para configuração em X
+- [x] Controle em cascata completo: posição → atitude → taxa angular (D4: erro por quatérnio, proposta)
+- [x] Cena Three.js: drone, chão, câmeras (seguir, livre, FPV)
+- [x] Modo manual (teclado/gamepad) nos modos "angle" e "acro"
+- [x] Testes: hover com empuxo = m·g, conservação na ausência de forças, comparação com solução de referência (SciPy, `tools/referencia_quad.py`)
 - **Pronto quando:** decola, faz hover, voa entre waypoints e você consegue pilotar manualmente.
 
 ### Fase 3 — Mapa e navegação autônoma (≈ 1,5 semana)
@@ -356,20 +356,20 @@ Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
 
 ## 10. Decisões em aberto
 
-| #   | Decisão                                  | Opções                                                                                               | Quando decidir | Recomendação inicial                                                        |
-| --- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------- |
-| D1  | Drone de referência (parâmetros físicos) | Crazyflie (~30 g, parâmetros publicados) · FPV 5" (~0,5–0,7 kg, mais rápido) · parâmetros inventados | Fase 1         | **Decidido (08/12): Crazyflie 2.0** (ADR-007); preset "FPV" depois          |
-| D2  | Biblioteca de matemática                 | Classes do Three.js · gl-matrix · biblioteca própria                                                 | Fase 2         | Própria e pequena, para aprender e manter o núcleo independente do Three.js |
-| D3  | Integrador                               | Euler semi-implícito · RK4                                                                           | Fase 1         | **Decidido (08/12): os dois implementados, RK4 padrão** (ADR-008)           |
-| D4  | Lei de controle de atitude               | PID em ângulos de Euler · erro por quatérnio · geométrico SE(3)                                      | Fase 2         | Erro por quatérnio; geométrico se sobrar tempo                              |
-| D5  | Resolução da grade de voxels             | Fixa (ex.: 0,5 m) · configurável · octree                                                            | Fase 3         | Fixa e configurável; octree só se houver problema de desempenho             |
-| D6  | Planejador global                        | A* · Theta* · RRT*                                                                                   | Fase 3         | A* primeiro (determinístico e fácil de depurar)                             |
-| D7  | Gerador de trajetória                    | Minimum snap · minimum jerk · primitivas de Mueller                                                  | Fase 4         | Minimum jerk/snap por segmentos                                             |
-| D8  | Estratégia de desvio dinâmico            | Replanejar A* em alta frequência · D* Lite · campos potenciais · velocity obstacles · MPC            | Fase 5         | Replanejamento rápido + camada reativa local                                |
-| D9  | Comportamento dos obstáculos             | Aleatório · waypoints · boids · roteiros fixos                                                       | Fase 5         | Waypoints aleatórios com seed, depois boids                                 |
-| D10 | Estado do drone                          | Perfeito (verdade) · com ruído + estimador                                                           | Fase 2 / bônus | Perfeito no MVP                                                             |
-| D11 | Interface                                | TS puro + lil-gui · framework (React/Svelte)                                                         | Fase 0         | **Decidido (08/12): TS puro + lil-gui** (ADR-005)                           |
-| D12 | Nome do projeto                          | —                                                                                                    | Quando quiser  | —                                                                           |
+| #   | Decisão                                  | Opções                                                                                               | Quando decidir | Recomendação inicial                                                           |
+| --- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------ |
+| D1  | Drone de referência (parâmetros físicos) | Crazyflie (~30 g, parâmetros publicados) · FPV 5" (~0,5–0,7 kg, mais rápido) · parâmetros inventados | Fase 1         | **Decidido (08/12): Crazyflie 2.0** (ADR-007); preset "FPV" depois             |
+| D2  | Biblioteca de matemática                 | Classes do Three.js · gl-matrix · biblioteca própria                                                 | Fase 2         | **Proposta (08/12): própria** (ADR-010), falta confirmar                       |
+| D3  | Integrador                               | Euler semi-implícito · RK4                                                                           | Fase 1         | **Decidido (08/12): os dois implementados, RK4 padrão** (ADR-008)              |
+| D4  | Lei de controle de atitude               | PID em ângulos de Euler · erro por quatérnio · geométrico SE(3)                                      | Fase 2         | **Proposta (08/12): erro por quatérnio** (ADR-011); geométrico se sobrar tempo |
+| D5  | Resolução da grade de voxels             | Fixa (ex.: 0,5 m) · configurável · octree                                                            | Fase 3         | Fixa e configurável; octree só se houver problema de desempenho                |
+| D6  | Planejador global                        | A* · Theta* · RRT*                                                                                   | Fase 3         | A* primeiro (determinístico e fácil de depurar)                                |
+| D7  | Gerador de trajetória                    | Minimum snap · minimum jerk · primitivas de Mueller                                                  | Fase 4         | Minimum jerk/snap por segmentos                                                |
+| D8  | Estratégia de desvio dinâmico            | Replanejar A* em alta frequência · D* Lite · campos potenciais · velocity obstacles · MPC            | Fase 5         | Replanejamento rápido + camada reativa local                                   |
+| D9  | Comportamento dos obstáculos             | Aleatório · waypoints · boids · roteiros fixos                                                       | Fase 5         | Waypoints aleatórios com seed, depois boids                                    |
+| D10 | Estado do drone                          | Perfeito (verdade) · com ruído + estimador                                                           | Fase 2 / bônus | Perfeito no MVP                                                                |
+| D11 | Interface                                | TS puro + lil-gui · framework (React/Svelte)                                                         | Fase 0         | **Decidido (08/12): TS puro + lil-gui** (ADR-005)                              |
+| D12 | Nome do projeto                          | —                                                                                                    | Quando quiser  | —                                                                              |
 
 > Registrar cada decisão tomada em `docs/decisoes.md` com data, opção escolhida e motivo (formato ADR simples).
 
@@ -407,10 +407,12 @@ Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
 
 ## 13. Diário de progresso
 
-| Data       | Fase | O que foi feito                                                                       | Próximo passo                                                                                                      |
-| ---------- | ---- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 06/12/2026 | —    | Escopo definido                                                                       | Fase 0: setup e estudo de rotações                                                                                 |
-| 07/12/2026 | 0    | Repositório, CI, deploy no Pages e hello world 3D no ar; convenções e ADRs em `docs/` | Motores (ADR-003) e D11 confirmados em 08/12; Fase 0 fechada. Próximo: estudo de rotações/Aerial Robotics e Fase 1 |
+| Data       | Fase | O que foi feito                                                                                                                                                                                                                   | Próximo passo                                                                                                      |
+| ---------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 06/12/2026 | —    | Escopo definido                                                                                                                                                                                                                   | Fase 0: setup e estudo de rotações                                                                                 |
+| 07/12/2026 | 0    | Repositório, CI, deploy no Pages e hello world 3D no ar; convenções e ADRs em `docs/`                                                                                                                                             | Motores (ADR-003) e D11 confirmados em 08/12; Fase 0 fechada. Próximo: estudo de rotações/Aerial Robotics e Fase 1 |
+| 08/12/2026 | 1    | Drone planar 2D: física, RK4 e Euler semi-implícito, cascata com anti-windup, mixer, página `fase1.html` com sliders e telemetria (PR #1). D1 e D3 propostas (ADR-007/008)                                                        | Vitor revisar o PR linha a linha, fazer os experimentos de `docs/fase1-modelo.md` e D1/D3 confirmadas em 08/12     |
+| 08/12/2026 | 2    | Quadricóptero 3D: matemática própria, 6-DOF com motores e arrasto, mixer X, cascata posição → atitude → taxa, modos ângulo/acro, waypoints, câmeras e `fase2.html`; validação contra SciPy (PR #3). D2/D4 propostas (ADR-010/011) | Vitor revisar o PR, confirmar D2/D4, fazer os experimentos de `docs/fase2-modelo.md` e pilotar no manual           |
 
 ---
 
