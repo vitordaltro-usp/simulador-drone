@@ -162,10 +162,10 @@ Cada fase termina com algo **funcionando e demonstrável**. Os critérios de con
 
 ### Fase 0 — Setup e fundamentos (≈ 3–4 dias)
 
-- [ ] Repositório, Vite + TypeScript, lint/format, testes, deploy automático
+- [x] Repositório, Vite + TypeScript, lint/format, testes, deploy automático ([repo](https://github.com/vitordaltro-usp/simulador-drone) · [demo](https://vitordaltro-usp.github.io/simulador-drone/))
 - [ ] Estudo: rotações, matrizes de rotação, ângulos de Euler, quatérnios
 - [ ] Estudo: aulas iniciais do curso _Aerial Robotics_ (dinâmica do quadricóptero)
-- [ ] Decidir convenções (seção 4) e registrar
+- [x] Decidir convenções (seção 4) e registrar (`docs/convencoes.md`; motores PX4 Quad X e D11 confirmados em 08/12)
 - **Pronto quando:** página de "hello world" publicada e convenções documentadas.
 
 ### Fase 1 — Quadricóptero planar 2D (≈ 1,5–2 semanas)
@@ -368,7 +368,7 @@ Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
 | D8  | Estratégia de desvio dinâmico            | Replanejar A* em alta frequência · D* Lite · campos potenciais · velocity obstacles · MPC            | Fase 5         | Replanejamento rápido + camada reativa local                                          |
 | D9  | Comportamento dos obstáculos             | Aleatório · waypoints · boids · roteiros fixos                                                       | Fase 5         | Waypoints aleatórios com seed, depois boids                                           |
 | D10 | Estado do drone                          | Perfeito (verdade) · com ruído + estimador                                                           | Fase 2 / bônus | Perfeito no MVP                                                                       |
-| D11 | Interface                                | TS puro + lil-gui · framework (React/Svelte)                                                         | Fase 0         | TS puro + lil-gui; adotar framework só se o editor crescer muito                      |
+| D11 | Interface                                | TS puro + lil-gui · framework (React/Svelte)                                                         | Fase 0         | **Decidido (08/12): TS puro + lil-gui** (ADR-005)                                     |
 | D12 | Nome do projeto                          | —                                                                                                    | Quando quiser  | —                                                                                     |
 
 > Registrar cada decisão tomada em `docs/decisoes.md` com data, opção escolhida e motivo (formato ADR simples).
@@ -407,9 +407,10 @@ Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
 
 ## 13. Diário de progresso
 
-| Data       | Fase | O que foi feito | Próximo passo                      |
-| ---------- | ---- | --------------- | ---------------------------------- |
-| 06/12/2026 | —    | Escopo definido | Fase 0: setup e estudo de rotações |
+| Data       | Fase | O que foi feito                                                                       | Próximo passo                                                                                                      |
+| ---------- | ---- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 06/12/2026 | —    | Escopo definido                                                                       | Fase 0: setup e estudo de rotações                                                                                 |
+| 07/12/2026 | 0    | Repositório, CI, deploy no Pages e hello world 3D no ar; convenções e ADRs em `docs/` | Motores (ADR-003) e D11 confirmados em 08/12; Fase 0 fechada. Próximo: estudo de rotações/Aerial Robotics e Fase 1 |
 
 ---
 

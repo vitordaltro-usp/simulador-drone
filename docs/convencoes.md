@@ -60,7 +60,7 @@ Implementada **apenas** em `src/render/enuParaThree.ts` e testada em `tests/rend
 
 ## Motores: configuração em X
 
-**Suposição (aguardando confirmação do Vitor):** numeração e sentido de giro iguais ao "Quadrotor X" do PX4, porque o escopo já usa o PX4 como referência de arquitetura.
+Numeração e sentido de giro iguais ao "Quadrotor X" do PX4 (ADR-003), porque o escopo já usa o PX4 como referência de arquitetura.
 
 Vista **de cima**, nariz para cima na figura (+x do corpo):
 

@@ -23,7 +23,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-003: Numeração e sentido dos motores (X)
 
 - **Data:** 06/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** padrão "Quadrotor X" do PX4: M1 frente-direita CCW, M2 trás-esquerda CCW, M3 frente-esquerda CW, M4 trás-direita CW.
 - **Motivo:** o escopo usa o PX4 como referência de arquitetura e de mixer, então comparar com a documentação dele fica direto.
 - **Alternativa:** numeração do Betaflight (útil se o modo manual imitar um FPV real). Trocar depois da Fase 1 seria caro.
@@ -38,7 +38,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-005: Interface em TS puro + lil-gui (D11)
 
 - **Data:** 06/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** sem framework de UI por enquanto; painéis com lil-gui. Reavaliar se o editor de mapa crescer muito.
 - **Motivo:** recomendação inicial do escopo; menos peças para aprender agora, e nada no núcleo depende dessa escolha.
 
@@ -65,5 +65,4 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 | D8  | Estratégia de desvio dinâmico | Fase 5         | Replanejamento rápido + camada reativa local                  |
 | D9  | Comportamento dos obstáculos  | Fase 5         | Waypoints aleatórios com seed, depois boids                   |
 | D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP                                               |
-| D11 | Interface                     | Fase 0         | Ver ADR-005 (proposta)                                        |
 | D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)                          |
