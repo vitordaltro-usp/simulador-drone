@@ -1,5 +1,5 @@
 import { resolverLinear } from '../core/linalg';
-import { distancia, vec3, ZERO, type Vec3 } from '../core/vec3';
+import { distancia, escala, vec3, ZERO, type Vec3 } from '../core/vec3';
 
 /**
  * Trajetória polinomial por trechos, de "derivada mínima" (Fase 4, ADR-017).
@@ -10,7 +10,8 @@ import { distancia, vec3, ZERO, type Vec3 } from '../core/vec3';
  *
  *     J = ∫ ‖ dʳp/dtʳ ‖² dt          r = 4: snap (padrão, D7)   r = 3: jerk
  *
- * começando e terminando parado (derivadas 1…r−1 nulas nas pontas).
+ * começando e terminando parado (derivadas 1…r−1 nulas nas pontas). Na Fase 5
+ * a largada pode ser em movimento (velocidade, aceleração e jerk dados).
  *
  * Resultado clássico do cálculo variacional (equação de Euler–Lagrange:
  * d²ʳp/dt²ʳ = 0 em cada trecho): a solução ótima é um polinômio de grau
@@ -39,6 +40,17 @@ export type OrdemTrajetoria = 3 | 4;
 /** Posição e derivadas num instante (o que o controlador precisa). */
 export interface PontoTrajetoria {
   pos_W: Vec3;
+  vel_W: Vec3;
+  acel_W: Vec3;
+  jerk_W: Vec3;
+}
+
+/**
+ * Estado inicial em movimento (Fase 5, replanejamento em voo): velocidade,
+ * aceleração e jerk no instante 0. Sem isso, a trajetória começa parada.
+ * O minimum jerk (r = 3) só usa velocidade e aceleração.
+ */
+export interface EstadoInicialTrajetoria {
   vel_W: Vec3;
   acel_W: Vec3;
   jerk_W: Vec3;
@@ -154,6 +166,7 @@ export function gerarTrajetoria(
   waypoints_W: readonly Vec3[],
   tempos: readonly number[],
   ordem: OrdemTrajetoria = 4,
+  inicio?: EstadoInicialTrajetoria,
 ): TrajetoriaPolinomial {
   const M = tempos.length;
   if (M < 1 || waypoints_W.length !== M + 1)
@@ -173,9 +186,15 @@ export function gerarTrajetoria(
     B.push([rhs.x, rhs.y, rhs.z]);
   };
 
-  // Largada: posição e derivadas 1…r−1 nulas em τ = 0 do trecho 0.
+  // Largada: posição e derivadas 1…r−1 em τ = 0 do trecho 0. Parado (zero),
+  // ou o estado atual quando replanejamos em voo (Fase 5). Em τ:
+  // dᵈp/dτᵈ = T₀ᵈ · dᵈp/dtᵈ.
   equacao([[0, linhaDerivada(n, 0, 0)]], waypoints_W[0]);
-  for (let d = 1; d < r; d++) equacao([[0, linhaDerivada(n, d, 0)]]);
+  const derivadasInicio = inicio ? [inicio.vel_W, inicio.acel_W, inicio.jerk_W] : [];
+  for (let d = 1; d < r; d++) {
+    const valor = derivadasInicio[d - 1];
+    equacao([[0, linhaDerivada(n, d, 0)]], valor ? escala(valor, Math.pow(tempos[0]!, d)) : ZERO);
+  }
 
   // Waypoints do meio: posição dos dois lados e continuidade das derivadas.
   for (let i = 1; i < M; i++) {

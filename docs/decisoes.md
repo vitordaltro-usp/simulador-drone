@@ -148,13 +148,37 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 - **Motivo:** sem feedforward o drone fica ~2 m atrás da referência e bate; sem a compensação de arrasto fica ~20 cm atrás. Com os dois, o erro máximo nos cenários prontos ficou em 4–6 cm.
 - **Alternativas:** controle geométrico em SE(3) (Lee et al. 2010), que usa as mesmas grandezas de forma mais completa; deixar o integrador da velocidade compensar o arrasto (mais lento e com atraso nas curvas).
 
+## ADR-020: Desvio de obstáculos dinâmicos por replanejamento rápido + camada reativa (D8)
+
+- **Data:** 08/12/2026
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
+- **Decisão:** duas camadas, que leem só o mapa de crença e as trilhas do rastreador. (1) **Replanejamento:** a 20 Hz, confere no tempo se a trajetória atual passa a menos de 0,2 m de onde cada obstáculo vai estar (previsão por velocidade constante, 1,5 s à frente). Se sim, marca no mapa de crença o "rastro futuro" de cada obstáculo (1 s, folga 0,1 m), roda o A\* + minimum snap da Fase 4 a partir do estado atual da referência (posição, velocidade e aceleração) e troca a trajetória sem parar. Com obstáculos à vista, replaneja também a cada 1,5 s, para achar atalhos. Se não acha caminho, freia, espera parado e tenta de novo a cada 0,5 s. (2) **Camada reativa:** se o conflito é iminente (< 1,5 s), empurra a referência para longe do obstáculo (até 0,8 m, proporcional à invasão de 0,35 m); parado, foge pelo ponto de maior aproximação (CPA). O desvio nunca entra numa parede (tenta o pedido, girado ±45°/±90° e para cima).
+- **Motivo:** recomendação do escopo; reaproveita todo o planejador das Fases 3 e 4. No benchmark (seção 6 de [fase5-dinamicos.md](fase5-dinamicos.md)) o drone chega em ~99% dos voos, e a camada reativa reduz as batidas em obstáculos móveis à metade ou menos.
+- **Alternativas:** D\* Lite (replaneja reaproveitando a busca anterior; o mapa aqui é pequeno e o A\* leva poucos ms, então não compensa ainda); campos potenciais (simples, mas com mínimos locais em corredores); velocity obstacles (bons para vários agentes em espaço aberto, mas não sabem das paredes); MPC (o mais completo e o mais caro; candidato para depois).
+
+## ADR-021: Obstáculos dinâmicos com waypoints aleatórios e seed (D9)
+
+- **Data:** 08/12/2026
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
+- **Decisão:** pássaros (esfera de 15 cm, voando entre 0,6 e 2,4 m) e pessoas (cápsula de 25 cm × 1,70 m, andando no chão) que sorteiam um destino livre, vão em linha reta com velocidade sorteada, às vezes param, e sorteiam outro. Não atravessam paredes, ignoram o drone e evitam parar na largada e na chegada. Três níveis (fácil: 2 + 1; médio: 4 + 2; difícil: 7 + 4, com velocidades até 1,6 m/s). Tudo com seed: mesma seed, mesmo episódio. "Gerar surpresa" cria um pássaro mirando onde o drone vai estar daqui a ~2 s.
+- **Motivo:** recomendação do escopo. É simples, reprodutível (dá para rever uma falha pela seed) e o movimento retilíneo por trechos combina com a previsão por velocidade constante, o que deixa as falhas fáceis de entender (quase todas vêm de mudanças de direção ou de obstáculos que aparecem atrás de uma quina).
+- **Alternativas:** _boids_ (bando com coesão/separação/alinhamento; mais bonito e mais difícil de prever, fica para um nível "bando"); roteiros fixos (bons para testes de regressão); agentes que reagem ao drone.
+
+## ADR-022: Sensor de alcance, rastreador α-β e previsão por velocidade constante
+
+- **Data:** 08/12/2026
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
+- **Decisão:** sensor a 20 Hz que vê os agentes a até 5 m (da superfície) com linha de visada livre, com ruído gaussiano opcional. Ele já entrega o tipo e um id (associação de dados perfeita). Rastreador α-β (α = 0,7, β = 0,4) por id, que esquece a trilha depois de 1 s sem medida. Previsão: p(t) = p̂ + v̂·(t − t₀). O seguidor de trajetória passa a limitar a guinada a 1,5 rad/s (vale também para a Fase 4).
+- **Motivo:** é o mínimo para o desvio funcionar e ser explicável, antes do LIDAR da Fase 6. O limite de guinada veio de uma falha encontrada no benchmark: quando o replanejamento manda o drone "dar ré", o rumo pularia 180° de uma vez, e um erro de guinada tão grande atrapalha o controle da inclinação (o erro de atitude por quatérnio mistura os eixos); o drone saía da trajetória e batia.
+- **Alternativas:** filtro de Kalman com modelo de velocidade constante (ganhos que se adaptam ao ruído; o α-β é o caso de regime permanente dele); associação de dados por vizinho mais próximo ou JPDA (necessária na Fase 6, quando o LIDAR devolver só pontos); previsão com aceleração constante (reage melhor a curvas, mas amplifica o ruído).
+
 ---
 
 ## Decisões em aberto
 
-| #   | Decisão                       | Quando decidir | Recomendação inicial                         |
-| --- | ----------------------------- | -------------- | -------------------------------------------- |
-| D8  | Estratégia de desvio dinâmico | Fase 5         | Replanejamento rápido + camada reativa local |
-| D9  | Comportamento dos obstáculos  | Fase 5         | Waypoints aleatórios com seed, depois boids  |
-| D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP (a Fase 2 segue assim)       |
-| D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)         |
+| #   | Decisão                       | Quando decidir | Recomendação inicial                   |
+| --- | ----------------------------- | -------------- | -------------------------------------- |
+| D8  | Estratégia de desvio dinâmico | Fase 5         | Decidido (08/12): ADR-020              |
+| D9  | Comportamento dos obstáculos  | Fase 5         | Decidido (08/12): ADR-021              |
+| D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP (a Fase 2 segue assim) |
+| D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)   |

@@ -172,3 +172,26 @@ function hermite(
   }
   return new TrajetoriaPolinomial(r, tr.waypoints_W, tr.tempos, coef);
 }
+
+describe('largada em movimento (Fase 5)', () => {
+  const inicio = { vel_W: vec3(1, -0.5, 0.2), acel_W: vec3(0.5, 1, 0), jerk_W: vec3(-2, 0, 1) };
+  for (const ordem of [3, 4] as OrdemTrajetoria[]) {
+    it(`ordem ${ordem}: começa com a velocidade, aceleração (e jerk) pedidos e termina parada`, () => {
+      const tr = gerarTrajetoria(W, T, ordem, inicio);
+      expect(distancia(tr.derivada(0, 0), W[0]!)).toBeLessThan(1e-9);
+      expect(distancia(tr.derivada(0, 1), inicio.vel_W)).toBeLessThan(1e-9);
+      expect(distancia(tr.derivada(0, 2), inicio.acel_W)).toBeLessThan(1e-9);
+      if (ordem === 4) expect(distancia(tr.derivada(0, 3), inicio.jerk_W)).toBeLessThan(1e-9);
+      expect(norma(tr.derivada(tr.duracao, 1))).toBeLessThan(1e-9);
+      expect(distancia(tr.derivada(tr.duracao, 0), W[3]!)).toBeLessThan(1e-9);
+    });
+  }
+
+  it('estado inicial zero = largada parada (mesmo polinômio)', () => {
+    const z = vec3(0, 0, 0);
+    const a = gerarTrajetoria(W, T, 4);
+    const b = gerarTrajetoria(W, T, 4, { vel_W: z, acel_W: z, jerk_W: z });
+    for (let t = 0; t <= a.duracao; t += 0.1)
+      expect(distancia(a.derivada(t, 0), b.derivada(t, 0))).toBeLessThan(1e-12);
+  });
+});

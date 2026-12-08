@@ -2,10 +2,11 @@
 
 Simulador de quadricóptero autônomo que roda inteiro no navegador: física 6-DOF, controle em cascata, planejamento de caminho e desvio de obstáculos. Escopo completo em [docs/escopo.md](docs/escopo.md).
 
-**Status:** Fase 2 (quadricóptero 3D). Páginas:
+**Status:** Fase 5 (obstáculos dinâmicos). Páginas:
 
 - [`fase2.html`](https://vitordaltro-usp.github.io/simulador-drone/fase2.html): quadricóptero 3D com controle em cascata, missão de waypoints, pilotagem manual (ângulo e acro, teclado ou gamepad), três câmeras e telemetria
 - [`fase3.html`](https://vitordaltro-usp.github.io/simulador-drone/fase3.html): editor de mapa de voxels, A* 3D com margem de segurança e simplificação do caminho, voo autônomo até a chegada e detecção de colisão
+- [`fase5.html`](https://vitordaltro-usp.github.io/simulador-drone/fase5.html): pássaros e pessoas se movendo, sensor de alcance, previsão por velocidade constante, replanejamento em voo e camada reativa; "gerar surpresa", três níveis e benchmark por seed
 - [`fase4.html`](https://vitordaltro-usp.github.io/simulador-drone/fase4.html): trajetória minimum snap pelos waypoints do A*, nos limites físicos (velocidade, aceleração, empuxo, inclinação), com feedforward por planicidade diferencial; compara com o voo parando da Fase 3
 - [`fase1.html`](https://vitordaltro-usp.github.io/simulador-drone/fase1.html): drone planar seguindo o mouse, com sliders de ganhos e telemetria ao vivo
 - [`index.html`](https://vitordaltro-usp.github.io/simulador-drone/): hello world 3D da Fase 0, com as convenções de eixos e motores
@@ -51,6 +52,7 @@ As pastas do núcleo (`core` a `sim`) não podem usar Three.js, DOM nem `Math.ra
 - [Fase 2: modelo e controle 3D](docs/fase2-modelo.md): 6-DOF, mixer, cascata, validação e experimentos
 - [Fase 3: mapa e planejamento](docs/fase3-planejamento.md): voxels, inflação, A* passo a passo, linha de visada e experimentos
 - [Fase 4: trajetória suave](docs/fase4-trajetoria.md): minimum snap como sistema linear, alocação de tempo, correção de colisão e feedforward
+- [Fase 5: obstáculos dinâmicos](docs/fase5-dinamicos.md): agentes com seed, sensor e rastreador α-β, conflito no tempo, replanejamento em voo, camada reativa, benchmark e falhas
 
 A solução de referência da física (seção 9 do escopo) fica em `tools/referencia_quad.py` (Python + SciPy); o resultado salvo em `tests/fixtures/` é comparado com o simulador nos testes.
 

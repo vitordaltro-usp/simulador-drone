@@ -1,6 +1,7 @@
 import { norma, type Vec3 } from '../core/vec3';
 import {
   gerarTrajetoria,
+  type EstadoInicialTrajetoria,
   temposTrapezoidais,
   TrajetoriaPolinomial,
   type OrdemTrajetoria,
@@ -70,7 +71,8 @@ export function empuxoNecessario(acel_W: Vec3): { inclinacao: number; empuxoPorM
 export function picos(traj: TrajetoriaPolinomial, dt = 0.01, trecho?: number): PicosTrajetoria {
   const t0 = trecho === undefined ? 0 : traj.inicios[trecho]!;
   const t1 = trecho === undefined ? traj.duracao : t0 + traj.tempos[trecho]!;
-  const n = Math.max(2, Math.ceil((t1 - t0) / dt));
+  // (no máximo 20 000 amostras, para uma trajetória absurda não travar tudo)
+  const n = Math.min(20000, Math.max(2, Math.ceil((t1 - t0) / dt)));
   const r: PicosTrajetoria = { vel: 0, acel: 0, inclinacao: 0, empuxoPorMassa: 0 };
   for (let s = 0; s <= n; s++) {
     // fica um fio dentro do trecho, para não ler o polinômio do vizinho na emenda
@@ -117,6 +119,14 @@ export interface OpcoesAlocacao {
   ordem: OrdemTrajetoria;
   /** quantas rodadas de ajuste local por trecho */
   iteracoesLocais: number;
+  /**
+   * Largada em movimento (replanejamento da Fase 5). Aí a escala de tempo
+   * deixa de ser exata: esticar o tempo dividiria também a velocidade
+   * inicial, que é fixa. Então, em vez de `escalarTempo`, recalculamos a
+   * trajetória com os tempos esticados, algumas vezes, até caber. Quem chama
+   * deve garantir que o estado inicial já está dentro dos limites.
+   */
+  inicio?: EstadoInicialTrajetoria | undefined;
 }
 
 /**
@@ -128,10 +138,15 @@ export function trajetoriaNosLimites(
   limites: LimitesTrajetoria,
   opcoes: Partial<OpcoesAlocacao> = {},
 ): TrajetoriaPolinomial {
-  const { ordem = 4, iteracoesLocais = 8 } = opcoes;
+  const { ordem = 4, iteracoesLocais = 8, inicio } = opcoes;
+  const gerar = (t: readonly number[]) => gerarTrajetoria(waypoints_W, t, ordem, inicio);
+  /** Mesmo caminho, tempos × k: exato se parte do repouso, recalculado se não. */
+  const escalar = (tr: TrajetoriaPolinomial, k: number) =>
+    inicio ? gerar(tr.tempos.map((T) => T * k)) : escalarTempo(tr, k);
+
   // 1. chute inicial
   let tempos = temposTrapezoidais(waypoints_W, limites.vMax, limites.aMax);
-  let traj = gerarTrajetoria(waypoints_W, tempos, ordem);
+  let traj = gerar(tempos);
 
   // 2. ajuste local, amortecido (raiz do fator e no máximo ±50% por rodada)
   //    porque mexer num trecho muda também os vizinhos.
@@ -141,16 +156,31 @@ export function trajetoriaNosLimites(
         const f = Math.sqrt(fatorVelAcel(picos(traj, 0.01, i), limites));
         return T * Math.min(1.5, Math.max(1 / 1.5, f));
       });
-      traj = gerarTrajetoria(waypoints_W, tempos, ordem);
+      traj = gerar(tempos);
     }
   }
 
-  // 3. escala global exata para velocidade e aceleração
-  traj = escalarTempo(traj, fatorVelAcel(picos(traj), limites));
+  // 3. escala global para velocidade e aceleração (exata partindo do
+  //    repouso). Com largada em movimento não é exata, e esticar demais
+  //    piora: a velocidade e a aceleração iniciais ficam fixas e, num trecho
+  //    longo, o polinômio "embala" e passa do ponto. Então repetimos com
+  //    passos limitados a ±50% e paramos quando chega a 2% do limite.
+  if (!inicio) {
+    traj = escalarTempo(traj, fatorVelAcel(picos(traj), limites));
+  } else {
+    for (let it = 0; it < 6; it++) {
+      const k = fatorVelAcel(picos(traj), limites);
+      if (k <= 1 && k > 0.98) break;
+      traj = escalar(traj, Math.min(1.5, Math.max(1 / 1.5, k)));
+    }
+  }
 
-  // 4. empuxo e inclinação: desacelera 3% por vez até caber
-  for (let it = 0; it < 100 && !dentroDosLimites(picos(traj), limites, 1e-3); it++) {
-    traj = escalarTempo(traj, 1.03);
+  // 4. empuxo, inclinação (e, com largada em movimento, o que sobrou do
+  //    passo 3): desacelera aos poucos até caber, com um teto de tentativas
+  const passo = inicio ? 1.08 : 1.03;
+  const maxPassos = inicio ? 12 : 100;
+  for (let it = 0; it < maxPassos && !dentroDosLimites(picos(traj), limites, 1e-3); it++) {
+    traj = escalar(traj, passo);
   }
   return traj;
 }
