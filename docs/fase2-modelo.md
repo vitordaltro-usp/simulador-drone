@@ -136,6 +136,8 @@ Resultado (testes em `tests/sim/simulador3d.test.ts`): degrau de 1 m acomoda em 
 | Acro      | 3     | taxa angular (até 500°/s, com expo), empuxo | só taxa        |
 | Desarmado | 4     | nada, motores parados                       | nenhum         |
 
+No modo posição, um clique no chão vira o nariz para o ponto clicado (como o PX4 em missões, `MPC_YAW_MODE = 0`); se o ponto estiver a menos de 30 cm, o rumo não muda. O slider "guinada ψ" continua valendo para escolher o rumo à mão.
+
 No acelerador, o centro é o empuxo de hover (`m·g`), não zero como num rádio real: assim dá para voar no teclado. No modo ângulo o empuxo é dividido por `cos(inclinação)` para o drone não afundar ao inclinar (ajuda que um FPV real não dá). Teclado: W/S acelerador, A/D guinada, setas arfagem e rolagem; gamepad no modo 2.
 
 ## 6. Experimentos para fazer na página

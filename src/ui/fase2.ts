@@ -102,7 +102,12 @@ function mudarModo(modo: ModoVoo): void {
   if (modo === 'posicao' && !sim.missao) {
     // continua parado onde está
     const p = sim.alvo.pos_W;
-    Object.assign(ui, { alvoX: p.x, alvoY: p.y, alvoZ: Math.max(p.z, 0.5) });
+    Object.assign(ui, {
+      alvoX: p.x,
+      alvoY: p.y,
+      alvoZ: Math.max(p.z, 0.5),
+      alvoPsi_graus: sim.alvo.psi / RAD,
+    });
     aplicarAlvo();
   }
   gui.controllersRecursive().forEach((c) => c.updateDisplay());
@@ -305,7 +310,9 @@ window.addEventListener('keydown', (ev) => {
   }
 });
 
-// Clique (sem arrastar) no chão: move o alvo para lá, mantendo a altura.
+// Clique (sem arrastar) no chão: move o alvo para lá, mantendo a altura,
+// e vira o nariz para ele.
+const DIST_MIN_VIRAR = 0.3; // m
 let inicioClique: { x: number; y: number } | null = null;
 cena.renderer.domElement.addEventListener(
   'pointerdown',
@@ -317,9 +324,16 @@ cena.renderer.domElement.addEventListener('pointerup', (ev) => {
   const p = cena.pontoNoChao(ev.clientX, ev.clientY);
   if (!p) return;
   if (ui.missaoAtiva) alternarMissao(false);
-  Object.assign(ui, { alvoX: p.x, alvoY: p.y });
-  aplicarAlvo();
+  // Troca de modo ANTES de definir o alvo: mudarModo põe o alvo onde o drone está.
   if (ui.modo !== 'posicao') mudarModo('posicao');
+  // Vira o nariz para o ponto clicado, como o PX4 faz em missões
+  // (MPC_YAW_MODE = 0). Se o ponto está muito perto, mantém o rumo: a direção
+  // até ele é quase aleatória e o drone giraria à toa.
+  const d = sim.estado.pos_W;
+  const [dx, dy] = [p.x - d.x, p.y - d.y];
+  const psi = Math.hypot(dx, dy) > DIST_MIN_VIRAR ? Math.atan2(dy, dx) : ui.alvoPsi_graus * RAD;
+  Object.assign(ui, { alvoX: p.x, alvoY: p.y, alvoPsi_graus: psi / RAD });
+  aplicarAlvo();
 });
 
 // ------------------------------------------------------------------- gráficos
