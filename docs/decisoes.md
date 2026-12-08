@@ -73,7 +73,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-010: Biblioteca de matemática própria (D2)
 
 - **Data:** 08/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** `src/core/vec3.ts` e `src/core/quat.ts`, escritos no projeto: objetos imutáveis `{x, y, z}` e `{w, x, y, z}` com funções puras. Sem gl-matrix e sem as classes do Three.js no núcleo.
 - **Motivo:** recomendação do escopo. São ~250 linhas, cada fórmula fica visível para revisar, as convenções (Hamilton, corpo → mundo) ficam garantidas por testes e o núcleo continua sem Three.js (ADR-004).
 - **Alternativas:** gl-matrix (rápida, mas usa arrays mutáveis e convenção `(x, y, z, w)`); classes do Three.js (proibidas no núcleo pelo lint).
@@ -81,7 +81,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-011: Controle de atitude por erro de quatérnio (D4)
 
 - **Data:** 08/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** `e = 2·sinal(w)·vetorial(q* ⊗ q_ref)` vira taxa angular desejada por um ganho P, como no PX4. A atitude desejada vem da direção do empuxo e do rumo (Mellinger & Kumar, 2011).
 - **Motivo:** sem gimbal lock, caminho mais curto, e o erro já sai no referencial do corpo, que é onde o laço de taxa trabalha.
 - **Alternativas:** PID em ângulos de Euler (mais intuitivo, mas quebra perto de 90° de arfagem e mistura eixos em manobras grandes); controle geométrico em SE(3) (Lee et al., 2010), que fica para a Fase 4 se sobrar tempo.
