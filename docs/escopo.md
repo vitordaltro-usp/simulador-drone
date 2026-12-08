@@ -172,11 +172,11 @@ Cada fase termina com algo **funcionando e demonstrável**. Os critérios de con
 
 Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
 
-- [ ] Modelo dinâmico 2D + integrador (Euler semi-implícito e RK4, para comparar)
-- [ ] Controlador em cascata: posição → ângulo → empuxo/torque
-- [ ] Saturação dos motores e _anti-windup_
-- [ ] Visualização em Canvas 2D, com o drone seguindo o mouse
-- [ ] Sliders de ganhos e gráficos de telemetria ao vivo
+- [x] Modelo dinâmico 2D + integrador (Euler semi-implícito e RK4, para comparar)
+- [x] Controlador em cascata: posição → ângulo → empuxo/torque
+- [x] Saturação dos motores e _anti-windup_
+- [x] Visualização em Canvas 2D, com o drone seguindo o mouse
+- [x] Sliders de ganhos e gráficos de telemetria ao vivo
 - **Pronto quando:** o drone segue o cursor de forma estável, você consegue explicar o efeito de cada ganho e já viu o sistema ficar instável de propósito.
 
 ### Fase 2 — Dinâmica e controle 3D (≈ 2 semanas)
