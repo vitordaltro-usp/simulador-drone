@@ -52,14 +52,14 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-007: Drone de referência: Crazyflie 2.0 (D1)
 
 - **Data:** 08/12/2026
-- **Status:** Proposta (recomendação do escopo; falta o Vitor confirmar)
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** parâmetros do Crazyflie 2.0 (27 g, Ixx = 1,395·10⁻⁵ kg·m², braço 46 mm, ~0,148 N por motor), de Förster (2015). Preset "FPV" fica para depois.
 - **Motivo:** parâmetros publicados permitem validar o modelo contra a literatura. Detalhes em [fase1-modelo.md](fase1-modelo.md).
 
 ## ADR-008: Integradores: Euler semi-implícito e RK4, RK4 padrão (D3)
 
 - **Data:** 08/12/2026
-- **Status:** Proposta (recomendação do escopo; falta o Vitor confirmar)
+- **Status:** Aceita (confirmada pelo Vitor em 08/12/2026)
 - **Decisão:** os dois implementados em `src/physics/integradores.ts`, selecionáveis na interface; RK4 é o padrão. Passo fixo de 2 ms (500 Hz).
 - **Motivo:** comparar os dois é objetivo de aprendizado; o teste de convergência confirma 1ª e 4ª ordem.
 
