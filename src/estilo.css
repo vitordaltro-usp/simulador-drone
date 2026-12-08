@@ -57,29 +57,29 @@ a {
 
 /* ---------- Fase 1: cena 2D à esquerda, gráficos à direita ---------- */
 
-:is(.fase1, .fase2) main {
+:is(.fase1, .fase2, .fase3) main {
   display: flex;
   height: 100%;
 }
 
-:is(.fase1, .fase2) .area-cena {
+:is(.fase1, .fase2, .fase3) .area-cena {
   position: relative;
   flex: 1 1 60%;
   min-width: 0;
 }
 
-:is(.fase1, .fase2) #cena {
+:is(.fase1, .fase2, .fase3) #cena {
   width: 100%;
   height: 100%;
   cursor: crosshair;
 }
 
-:is(.fase1, .fase2) #gui .lil-gui.lil-root {
+:is(.fase1, .fase2, .fase3) #gui .lil-gui.lil-root {
   --width: 100%;
   --name-width: 50%;
 }
 
-:is(.fase1, .fase2) .legenda {
+:is(.fase1, .fase2, .fase3) .legenda {
   position: absolute;
   top: 12px;
   left: 12px;
@@ -91,21 +91,21 @@ a {
   pointer-events: none;
 }
 
-:is(.fase1, .fase2) .legenda a {
+:is(.fase1, .fase2, .fase3) .legenda a {
   pointer-events: auto;
 }
 
-:is(.fase1, .fase2) .legenda h1 {
+:is(.fase1, .fase2, .fase3) .legenda h1 {
   margin: 0 0 6px;
   font-size: 16px;
 }
 
-:is(.fase1, .fase2) #info {
+:is(.fase1, .fase2, .fase3) #info {
   font-variant-numeric: tabular-nums;
   color: #ffb224;
 }
 
-:is(.fase1, .fase2) aside {
+:is(.fase1, .fase2, .fase3) aside {
   display: flex;
   flex-direction: column;
   flex: 0 0 40%;
@@ -115,36 +115,50 @@ a {
 }
 
 /* Painel de parâmetros em cima (rola sozinho), gráficos embaixo. */
-:is(.fase1, .fase2) #gui {
+:is(.fase1, .fase2, .fase3) #gui {
   flex: 0 1 auto;
   max-height: 42%;
   overflow-y: auto;
 }
 
-:is(.fase1, .fase2) #graficos {
+:is(.fase1, .fase2, .fase3) #graficos {
   flex: 1 1 0;
   overflow-y: auto;
   padding: 4px 8px;
 }
 
-:is(.fase1, .fase2) .uplot {
+:is(.fase1, .fase2, .fase3) .uplot {
   color: #c9d1d9;
   font-size: 12px;
 }
 
-:is(.fase1, .fase2) .u-title {
+:is(.fase1, .fase2, .fase3) .u-title {
   font-size: 13px;
   font-weight: 600;
 }
 
 /* ---------- Fase 2: a cena 3D ocupa a área toda ---------- */
 
-.fase2 .area-cena canvas {
+:is(.fase2, .fase3) .area-cena canvas {
   width: 100%;
   height: 100%;
   cursor: crosshair;
 }
 
-.fase2 .legenda p {
+:is(.fase2, .fase3) .legenda p {
   margin: 4px 0;
+}
+
+/* ---------- Fase 3: editor de mapa ---------- */
+
+.fase3 #status {
+  font-weight: 600;
+}
+
+.fase3 #status.erro {
+  color: #e5484d;
+}
+
+.fase3 #status.ok {
+  color: #30a46c;
 }

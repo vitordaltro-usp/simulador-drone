@@ -100,14 +100,38 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 - **Decisão:** posição P → velocidade PI → atitude P → taxa PID (D pequeno). O integrador na velocidade fica ligado por padrão (ki = 1 em x/y, 2 em z), diferente do ADR-009 da Fase 1.
 - **Motivo:** com a banda de posição mais baixa (limitada pelo atraso do motor), 20% de carga sem integrador deixaria 0,33 m de erro. No laço de velocidade o integrador quase não causa sobressinal (~1% no degrau de 1 m).
 
+## ADR-014: Grade de voxels densa, voxel de 0,5 m (D5)
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** grade densa (`Uint8Array`, 1 byte por célula) com resolução fixa por mapa. Padrão 0,5 m; a página oferece 0,25 m (reamostra o mapa atual). Cenários prontos de 20 × 20 × 6 células (10 m × 10 m × 3 m).
+- **Motivo:** recomendação do escopo. É o formato mais simples de ler, desenhar e salvar; 2400 células (ou 19 200 a 0,25 m) cabem com folga e o A\* roda em poucos milissegundos. 0,5 m deixa desenhar paredes rápido e, com a margem de 0,15 m, um corredor de 1 voxel ainda é voável pelo Crazyflie.
+- **Alternativas:** octree (economiza memória em mapas grandes e vazios, mas complica o A\* e o editor; só se o desempenho pedir); resolução por região.
+
+## ADR-015: A\* 3D com 26 vizinhos, heurística octil e sem cortar quina (D6)
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** A\* em grade, 26 vizinhos com custos 1/√2/√3, heurística octil 3D (padrão; euclidiana e zero ficam selecionáveis para comparação), desempate por maior g, heap binário com reinserção em vez de "decrease-key". Diagonal só vale se todas as células intermediárias estão livres. Depois, simplificação gulosa por linha de visada.
+- **Motivo:** recomendação do escopo (determinístico e fácil de depurar). A octil é a heurística admissível mais informada para essa grade (179 células expandidas no labirinto contra 1132 do Dijkstra). A regra de quina, junto com a inflação por caixa (ADR-016), garante que o segmento entre centros fica fora dos obstáculos engordados (demonstração em [fase3-planejamento.md](fase3-planejamento.md), seção 2).
+- **Alternativas:** Theta\* (caminho em qualquer ângulo direto da busca; dá para comparar depois com a simplificação); RRT\* (melhor para espaços grandes e contínuos, mas aleatório e mais difícil de depurar); 6 vizinhos (caminhos em "escada", mais longos).
+
+## ADR-016: Margem de segurança de 0,15 m, inflação por caixa e seguimento parando nos waypoints
+
+- **Data:** 08/12/2026
+- **Status:** Proposta
+- **Decisão:** cada voxel é engordado por uma caixa de `margem` (0,15 m = raio do Crazyflie de 7 cm + 8 cm de folga); o chão conta como obstáculo. A linha de visada usa o mesmo teste (segmento × caixa engordada). O drone segue os waypoints com a `Missao` da Fase 2, parando em cada um (10 cm, 0,3 m/s). Colisão: esfera de 7 cm contra os voxels do mundo a 500 Hz; ao bater, o drone desarma e congela.
+- **Motivo:** caixa em vez de esfera simplifica a inflação e a linha de visada e é um pouco mais conservadora nos cantos. Parar nos cantos faz o controlador seguir quase uma reta entre os pontos, que é o que o planejador garantiu; a folga mínima medida no labirinto foi 0,18 m. A trajetória suave é a Fase 4.
+- **Alternativas:** inflação esférica (cantos arredondados, um pouco menos conservadora); campo de distância (EDT) com custo por proximidade no A\*; seguir o caminho sem parar (rápido, mas cortaria as curvas sem uma trajetória planejada).
+
 ---
 
 ## Decisões em aberto
 
 | #   | Decisão                       | Quando decidir | Recomendação inicial                         |
 | --- | ----------------------------- | -------------- | -------------------------------------------- |
-| D5  | Resolução da grade de voxels  | Fase 3         | Fixa e configurável; octree só se precisar   |
-| D6  | Planejador global             | Fase 3         | A\* primeiro                                 |
+| D5  | Resolução da grade de voxels  | Fase 3         | Proposta: 0,5 m, 0,25 m opcional (ADR-014)   |
+| D6  | Planejador global             | Fase 3         | Proposta: A\* 26-vizinhos (ADR-015)          |
 | D7  | Gerador de trajetória         | Fase 4         | Minimum jerk/snap por segmentos              |
 | D8  | Estratégia de desvio dinâmico | Fase 5         | Replanejamento rápido + camada reativa local |
 | D9  | Comportamento dos obstáculos  | Fase 5         | Waypoints aleatórios com seed, depois boids  |
