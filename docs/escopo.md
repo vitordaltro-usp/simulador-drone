@@ -181,10 +181,10 @@ Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
 
 ### Fase 2 — Dinâmica e controle 3D (≈ 2 semanas)
 
-- [x] Biblioteca de matemática própria (`src/core`, D2 proposta) ([PR #3](https://github.com/vitordaltro-usp/simulador-drone/pull/3), em revisão)
+- [x] Biblioteca de matemática própria (`src/core`, D2) ([PR #3](https://github.com/vitordaltro-usp/simulador-drone/pull/3), mergeado)
 - [x] Dinâmica 6-DOF com quatérnios, modelo de motores (atraso de 1ª ordem) e arrasto
 - [x] Mixer para configuração em X
-- [x] Controle em cascata completo: posição → atitude → taxa angular (D4: erro por quatérnio, proposta)
+- [x] Controle em cascata completo: posição → atitude → taxa angular (D4: erro por quatérnio)
 - [x] Cena Three.js: drone, chão, câmeras (seguir, livre, FPV)
 - [x] Modo manual (teclado/gamepad) nos modos "angle" e "acro"
 - [x] Testes: hover com empuxo = m·g, conservação na ausência de forças, comparação com solução de referência (SciPy, `tools/referencia_quad.py`)
@@ -359,9 +359,9 @@ Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
 | #   | Decisão                                  | Opções                                                                                               | Quando decidir | Recomendação inicial                                                           |
 | --- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------ |
 | D1  | Drone de referência (parâmetros físicos) | Crazyflie (~30 g, parâmetros publicados) · FPV 5" (~0,5–0,7 kg, mais rápido) · parâmetros inventados | Fase 1         | **Decidido (08/12): Crazyflie 2.0** (ADR-007); preset "FPV" depois             |
-| D2  | Biblioteca de matemática                 | Classes do Three.js · gl-matrix · biblioteca própria                                                 | Fase 2         | **Proposta (08/12): própria** (ADR-010), falta confirmar                       |
+| D2  | Biblioteca de matemática                 | Classes do Three.js · gl-matrix · biblioteca própria                                                 | Fase 2         | **Decidido (08/12): própria** (ADR-010)                                        |
 | D3  | Integrador                               | Euler semi-implícito · RK4                                                                           | Fase 1         | **Decidido (08/12): os dois implementados, RK4 padrão** (ADR-008)              |
-| D4  | Lei de controle de atitude               | PID em ângulos de Euler · erro por quatérnio · geométrico SE(3)                                      | Fase 2         | **Proposta (08/12): erro por quatérnio** (ADR-011); geométrico se sobrar tempo |
+| D4  | Lei de controle de atitude               | PID em ângulos de Euler · erro por quatérnio · geométrico SE(3)                                      | Fase 2         | **Decidido (08/12): erro por quatérnio** (ADR-011); geométrico se sobrar tempo |
 | D5  | Resolução da grade de voxels             | Fixa (ex.: 0,5 m) · configurável · octree                                                            | Fase 3         | Fixa e configurável; octree só se houver problema de desempenho                |
 | D6  | Planejador global                        | A* · Theta* · RRT*                                                                                   | Fase 3         | A* primeiro (determinístico e fácil de depurar)                                |
 | D7  | Gerador de trajetória                    | Minimum snap · minimum jerk · primitivas de Mueller                                                  | Fase 4         | Minimum jerk/snap por segmentos                                                |
@@ -407,12 +407,12 @@ Mesmos conceitos do 3D, com 3 graus de liberdade (y, z, θ) e dois "rotores".
 
 ## 13. Diário de progresso
 
-| Data       | Fase | O que foi feito                                                                                                                                                                                                                   | Próximo passo                                                                                                      |
-| ---------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| 06/12/2026 | —    | Escopo definido                                                                                                                                                                                                                   | Fase 0: setup e estudo de rotações                                                                                 |
-| 07/12/2026 | 0    | Repositório, CI, deploy no Pages e hello world 3D no ar; convenções e ADRs em `docs/`                                                                                                                                             | Motores (ADR-003) e D11 confirmados em 08/12; Fase 0 fechada. Próximo: estudo de rotações/Aerial Robotics e Fase 1 |
-| 08/12/2026 | 1    | Drone planar 2D: física, RK4 e Euler semi-implícito, cascata com anti-windup, mixer, página `fase1.html` com sliders e telemetria (PR #1). D1 e D3 propostas (ADR-007/008)                                                        | Vitor revisar o PR linha a linha, fazer os experimentos de `docs/fase1-modelo.md` e D1/D3 confirmadas em 08/12     |
-| 08/12/2026 | 2    | Quadricóptero 3D: matemática própria, 6-DOF com motores e arrasto, mixer X, cascata posição → atitude → taxa, modos ângulo/acro, waypoints, câmeras e `fase2.html`; validação contra SciPy (PR #3). D2/D4 propostas (ADR-010/011) | Vitor revisar o PR, confirmar D2/D4, fazer os experimentos de `docs/fase2-modelo.md` e pilotar no manual           |
+| Data       | Fase | O que foi feito                                                                                                                                                                                                                              | Próximo passo                                                                                                      |
+| ---------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 06/12/2026 | —    | Escopo definido                                                                                                                                                                                                                              | Fase 0: setup e estudo de rotações                                                                                 |
+| 07/12/2026 | 0    | Repositório, CI, deploy no Pages e hello world 3D no ar; convenções e ADRs em `docs/`                                                                                                                                                        | Motores (ADR-003) e D11 confirmados em 08/12; Fase 0 fechada. Próximo: estudo de rotações/Aerial Robotics e Fase 1 |
+| 08/12/2026 | 1    | Drone planar 2D: física, RK4 e Euler semi-implícito, cascata com anti-windup, mixer, página `fase1.html` com sliders e telemetria (PR #1). D1 e D3 propostas (ADR-007/008)                                                                   | Vitor revisar o PR linha a linha, fazer os experimentos de `docs/fase1-modelo.md` e D1/D3 confirmadas em 08/12     |
+| 08/12/2026 | 2    | Quadricóptero 3D: matemática própria, 6-DOF com motores e arrasto, mixer X, cascata posição → atitude → taxa, modos ângulo/acro, waypoints, câmeras e `fase2.html`; validação contra SciPy (PR #3). D2/D4 confirmadas em 08/12 (ADR-010/011) | Vitor revisar o código, fazer os experimentos de `docs/fase2-modelo.md` e pilotar no manual                        |
 
 ---
 
