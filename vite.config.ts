@@ -6,7 +6,7 @@ export default defineConfig({
   base: './',
   build: {
     chunkSizeWarningLimit: 800, // three.js sozinho passa de 500 kB
-    // Uma página por fase: hello world 3D (0), drone planar (1), quad 3D (2) e mapa + A* (3) e trajetória suave (4).
+    // Uma página por fase: hello world 3D (0), drone planar (1), quad 3D (2) e mapa + A* (3) trajetória suave (4) e obstáculos dinâmicos (5).
     rollupOptions: {
       input: {
         main: 'index.html',
@@ -14,6 +14,7 @@ export default defineConfig({
         fase2: 'fase2.html',
         fase3: 'fase3.html',
         fase4: 'fase4.html',
+        fase5: 'fase5.html',
       },
     },
   },

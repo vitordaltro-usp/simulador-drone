@@ -162,3 +162,13 @@ a {
 .fase3 #status.ok {
   color: #30a46c;
 }
+
+/* Fase 5: diário de eventos do navegador */
+.fase5 #diario {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #c9d1d9;
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}

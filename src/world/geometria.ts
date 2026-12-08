@@ -63,3 +63,52 @@ export function segmentoTocaCaixa(a: Vec3, b: Vec3, c: Caixa): boolean {
   }
   return true;
 }
+
+/**
+ * Cápsula VERTICAL (Fase 5): um segmento vertical "engordado" por `raio`.
+ * Serve para os obstáculos dinâmicos: um pássaro é uma esfera (altura 0) e
+ * uma pessoa é um cilindro de pé com pontas arredondadas.
+ *
+ *   eixo: de `base_W` até `base_W + altura·ẑ`
+ *   superfície: tudo a `raio` do eixo
+ *
+ * Por ser vertical, as distâncias se separam num pedaço horizontal e num
+ * vertical, o que deixa as contas abaixo exatas e baratas.
+ */
+export interface CapsulaVertical {
+  /** ponto de baixo do eixo, m (ENU) */
+  base_W: Vec3;
+  /** comprimento do eixo, m (0 = esfera) */
+  altura: number;
+  raio: number;
+}
+
+/** Quanto falta para o intervalo [lo, hi] conter v (0 se já contém). */
+const foraDoIntervalo = (v: number, lo: number, hi: number): number => Math.max(lo - v, 0, v - hi);
+
+/** Ponto do eixo da cápsula mais perto de p. */
+export function pontoNoEixo(p: Vec3, c: CapsulaVertical): Vec3 {
+  const z = Math.min(Math.max(p.z, c.base_W.z), c.base_W.z + c.altura);
+  return { x: c.base_W.x, y: c.base_W.y, z };
+}
+
+/** Distância do ponto à SUPERFÍCIE da cápsula (negativa se estiver dentro). */
+export function distanciaPontoCapsula(p: Vec3, c: CapsulaVertical): number {
+  const dz = foraDoIntervalo(p.z, c.base_W.z, c.base_W.z + c.altura);
+  return Math.hypot(p.x - c.base_W.x, p.y - c.base_W.y, dz) - c.raio;
+}
+
+/**
+ * Distância entre a caixa e a superfície da cápsula (negativa se a caixa
+ * entra nela). Horizontal: do eixo (um ponto no plano xy) ao retângulo da
+ * caixa. Vertical: o vão entre [z do eixo] e [z da caixa]. Como o eixo é
+ * vertical, essas duas partes são independentes e a distância é a hipotenusa.
+ */
+export function distanciaCaixaCapsula(cx: Caixa, c: CapsulaVertical): number {
+  const dx = foraDoIntervalo(c.base_W.x, cx.min.x, cx.max.x);
+  const dy = foraDoIntervalo(c.base_W.y, cx.min.y, cx.max.y);
+  const z0 = c.base_W.z;
+  const z1 = z0 + c.altura;
+  const dz = Math.max(cx.min.z - z1, 0, z0 - cx.max.z);
+  return Math.hypot(dx, dy, dz) - c.raio;
+}

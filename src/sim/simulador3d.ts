@@ -115,8 +115,11 @@ export class Simulador3D {
   mundo: GradeVoxels | null = null;
   /** raio da esfera que envolve o drone, m */
   raioColisao = RAIO_COLISAO_CRAZYFLIE;
-  /** primeira colisão desde o último reinício; o drone para (congela) quando bate */
-  colisao: { tempo: number; pos_W: Vec3; voxel: Indice3 } | null = null;
+  /**
+   * Primeira colisão desde o último reinício; o drone para (congela) quando
+   * bate. `voxel` = bateu no mapa; `agente` = bateu num obstáculo dinâmico (Fase 5).
+   */
+  colisao: { tempo: number; pos_W: Vec3; voxel: Indice3 | null; agente?: number } | null = null;
 
   constructor(
     public config: ConfigSimulador3D = {
@@ -252,12 +255,21 @@ export class Simulador3D {
 
     if (this.mundo) {
       const voxel = voxelEmColisao(this.mundo, this.estado.pos_W, this.raioColisao);
-      if (voxel) {
-        this.colisao = { tempo: this.tempo, pos_W: this.estado.pos_W, voxel };
-        this.modo = 'desarmado';
-        this.controle.desarmar();
-      }
+      if (voxel) this.registrarColisao(voxel);
     }
+  }
+
+  /** Marca a colisão e desarma (usado também pela Fase 5 para os agentes). */
+  registrarColisao(voxel: Indice3 | null, agente?: number): void {
+    if (this.colisao) return;
+    this.colisao = {
+      tempo: this.tempo,
+      pos_W: this.estado.pos_W,
+      voxel,
+      ...(agente === undefined ? {} : { agente }),
+    };
+    this.modo = 'desarmado';
+    this.controle.desarmar();
   }
 
   avancar(n: number): void {

@@ -4,7 +4,7 @@ import {
   trajetoriaNosLimites,
   type LimitesTrajetoria,
 } from './limitesTrajetoria';
-import type { OrdemTrajetoria, TrajetoriaPolinomial } from './trajetoria';
+import type { EstadoInicialTrajetoria, OrdemTrajetoria, TrajetoriaPolinomial } from './trajetoria';
 
 /**
  * Verificação de colisão da trajetória e correção (Fase 4).
@@ -27,6 +27,8 @@ export interface OpcoesTrajetoriaSegura {
   dtVerificacao: number;
   /** segmentos retos maiores que isto são divididos antes (ver `subdividir`), m */
   trechoMax: number;
+  /** largada em movimento (replanejamento em voo, Fase 5); ausente = parado */
+  inicio?: EstadoInicialTrajetoria | undefined;
 }
 
 export const OPCOES_TRAJETORIA_PADRAO: OpcoesTrajetoriaSegura = {
@@ -84,7 +86,7 @@ export function trechosEmColisao(
   for (let i = 0; i < traj.trechos; i++) {
     const t0 = traj.inicios[i]!;
     const T = traj.tempos[i]!;
-    const n = Math.max(2, Math.ceil(T / dt));
+    const n = Math.min(5000, Math.max(2, Math.ceil(T / dt)));
     let anterior = traj.derivada(t0, 0);
     for (let s = 1; s <= n; s++) {
       const atual = traj.derivada(Math.min(t0 + (T * s) / n, t0 + T - 1e-9), 0);
@@ -111,7 +113,7 @@ export function trajetoriaSegura(
   let pontos = subdividir(waypoints_W, o.trechoMax);
   let inseridos = 0;
   for (let it = 0; ; it++) {
-    const traj = trajetoriaNosLimites(pontos, o.limites, { ordem: o.ordem });
+    const traj = trajetoriaNosLimites(pontos, o.limites, { ordem: o.ordem, inicio: o.inicio });
     const ruins = trechosEmColisao(traj, livre, o.dtVerificacao);
     if (ruins.length === 0 || it >= o.maxIteracoes) {
       return {

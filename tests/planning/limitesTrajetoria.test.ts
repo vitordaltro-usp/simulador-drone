@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { vec3 } from '../../src/core/vec3';
+import { distancia, vec3 } from '../../src/core/vec3';
 import {
   dentroDosLimites,
   empuxoNecessario,
@@ -72,5 +72,16 @@ describe('trajetoriaNosLimites', () => {
     const lenta = trajetoriaNosLimites(W, { ...LIMITES_TRAJETORIA_PADRAO, vMax: 1, aMax: 2 });
     const rapida = trajetoriaNosLimites(W, LIMITES_TRAJETORIA_PADRAO);
     expect(rapida.duracao).toBeLessThan(lenta.duracao);
+  });
+});
+
+describe('alocação de tempo com largada em movimento (Fase 5)', () => {
+  it('respeita os limites e mantém a velocidade inicial', () => {
+    const pts = [vec3(0, 0, 1), vec3(3, 0, 1), vec3(3, 3, 1.5), vec3(0, 4, 1)];
+    const inicio = { vel_W: vec3(0, 2.5, 0), acel_W: vec3(1, 0, 0), jerk_W: vec3(0, 0, 0) };
+    const l = LIMITES_TRAJETORIA_PADRAO;
+    const tr = trajetoriaNosLimites(pts, l, { inicio });
+    expect(distancia(tr.derivada(0, 1), inicio.vel_W)).toBeLessThan(1e-9);
+    expect(dentroDosLimites(picos(tr, 0.005), l, 0.03)).toBe(true);
   });
 });
