@@ -234,6 +234,20 @@ export class VoxelsVisual {
     }
   }
 
+  /**
+   * Fase 6: o mundo verdadeiro como "fantasma" (translúcido), para comparar
+   * com o mapa que o drone constrói. opacidade 1 = normal; 0 = escondido.
+   */
+  opacidadeMundo(opacidade: number): void {
+    if (!this.blocos) return;
+    const mat = this.blocos.material as MeshStandardMaterial;
+    mat.transparent = opacidade < 1;
+    mat.opacity = opacidade;
+    mat.depthWrite = opacidade >= 1;
+    mat.needsUpdate = true;
+    this.blocos.visible = opacidade > 0;
+  }
+
   mostrar(o: { cspace?: boolean; expandidas?: boolean; bruto?: boolean }): void {
     if (this.cspace && o.cspace !== undefined) this.cspace.visible = o.cspace;
     if (this.expandidas && o.expandidas !== undefined) this.expandidas.visible = o.expandidas;
