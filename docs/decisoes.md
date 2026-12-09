@@ -175,7 +175,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-023: LIDAR 3D de 16 canais por raycasting (D13)
 
 - **Data:** 09/12/2026
-- **Status:** Proposta (aguardando o Vitor)
+- **Status:** Aceita (confirmada pelo Vitor em 09/12/2026)
 - **Decisão:** LIDAR preso no centro do drone, 120 feixes por volta × 16 canais de −25° a +25°, alcance de 6 m, ruído gaussiano de 2 cm na distância, 10 varreduras por segundo. As direções são fixas no corpo e giram com a atitude. Cada raio anda pela grade de voxels pelo algoritmo de Amanatides & Woo (1987) e para no primeiro voxel ocupado, no chão ou no alcance. Varredura instantânea, pose perfeita (D10), sem os obstáculos móveis da Fase 5. Presets "2D, 1 canal" e "Multi-ranger (5 feixes)" para comparar. Detalhes em [fase6-lidar.md](fase6-lidar.md), seção 2.
 - **Motivo:** com 16 canais o drone vê o chão, o alto das colunas e a janela do cenário "Janela no alto", e chegou em 100 de 100 voos. Com 1 canal (2D) ou 5 feixes ele bate ou fica esperando (seção 5). O raycasting por faces é exato e barato (~1,2 ms por varredura).
 - **Alternativas:** LIDAR 2D (mais barato, mas não vê acima nem abaixo do plano dele); câmera de profundidade (campo de visão estreito, mais parecido com um drone real pequeno); simular a distorção de movimento da varredura giratória (mais realista, pouco ganho aqui).
@@ -183,7 +183,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-024: Mapa de ocupação 3D com log-odds e modelo inverso do sensor
 
 - **Data:** 09/12/2026
-- **Status:** Proposta (aguardando o Vitor)
+- **Status:** Aceita (confirmada pelo Vitor em 09/12/2026)
 - **Decisão:** mesma grade de 0,5 m do mundo. Log-odds com p = 0,7 no acerto e 0,4 na passagem, preso em [−2; 3,5]; parede se L > 0,5 (um acerto basta). Por varredura, cada célula muda no máximo uma vez, e ocupado ganha de livre. Célula acertada = ponto medido + 4σ + 1 cm adiante no feixe. Pontos a menos de 10 cm do chão são chão. A célula do próprio drone é sempre livre. Feixe sem retorno limpa até o alcance. Detalhes em [fase6-lidar.md](fase6-lidar.md), seção 3.
 - **Motivo:** é o modelo clássico (Thrun, Burgard & Fox, cap. 9) e cada ajuste resolveu um erro medido: paredes engrossadas pelo ruído, paredes falsas no chão e nas quinas, o drone "dentro de uma parede". O mapa final acerta 95–100% das células conhecidas e marca 92–100% das paredes que ficaram à vista.
 - **Alternativas:** octree (OctoMap; economiza memória em mapas grandes, desnecessário com 2 400 células); mapa de distâncias (TSDF/ESDF; superfícies mais precisas e distância pronta para o planejador, bem mais complexo); grade mais fina (0,25 m; mais detalhe, 8× mais células).
@@ -191,7 +191,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-025: Desconhecido = livre, replanejar ao descobrir paredes e só entrar no que já foi visto (D14)
 
 - **Data:** 09/12/2026
-- **Status:** Proposta (aguardando o Vitor)
+- **Status:** Aceita (confirmada pelo Vitor em 09/12/2026)
 - **Decisão:** o A\* trata o desconhecido como livre (otimista). A cada varredura que cria paredes, o navegador da Fase 5 confere o resto da trajetória com a margem; se ela bate, replaneja do estado atual (ou freia, se não achar caminho). O trecho da trajetória dentro da distância de frenagem + 0,3 m precisa estar em células já vistas livres; senão o drone freia e espera. A freada mira um ponto sobre a trajetória. Na exploração a velocidade máxima é 2 m/s; a margem continua 0,15 m (ADR-016).
 - **Motivo:** o otimismo é o que deixa o drone atravessar um mapa que não conhece (o pessimista nem sai do lugar), e reaproveita todo o replanejamento da Fase 5. A regra do "já visto" não muda nada com o LIDAR 3D, mas com sensores fracos troca batidas por esperas (2D: 21 → 4 batidas em 100 voos). A 3 m/s houve 1 batida em 50 voos; a 2 m/s, nenhuma em 200.
 - **Alternativas:** desconhecido = ocupado (seguro, mas trava sem visão ampla); custo extra no desconhecido (meio-termo, suaviza o "serrote" de velocidade; candidato a melhoria); exploração por fronteiras (para mapear tudo, não para chegar a um destino); D\* Lite (replaneja reaproveitando a busca; o A\* aqui leva poucos ms).
@@ -199,7 +199,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-026: Zerar os integradores de velocidade horizontais ao frear e ao retomar
 
 - **Data:** 09/12/2026
-- **Status:** Proposta (aguardando o Vitor)
+- **Status:** Aceita (confirmada pelo Vitor em 09/12/2026)
 - **Decisão:** o navegador zera os integradores de velocidade em x e y quando começa a frear e quando retoma o voo depois de esperar. O de z fica.
 - **Motivo:** achado no benchmark da Fase 6. Numa freada o integrador (ki = 1, ADR-013) acumulava ~1 m/s², e ao retomar esse resto empurrava o drone para o lado: 15–25 cm de erro de seguimento por segundos, o bastante para raspar numa coluna. Com a correção, 200 de 200 voos chegaram. Vale também para a Fase 5 (os testes dela continuam passando).
 - **Alternativas:** anti-windup mais forte no PID (afetaria todas as fases); integrador só em regime (congelar com erro grande); tirar o ki da velocidade (o ADR-013 mostrou que ele é necessário com massa errada).
@@ -208,11 +208,11 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 
 ## Decisões em aberto
 
-| #   | Decisão                       | Quando decidir | Recomendação inicial                                           |
-| --- | ----------------------------- | -------------- | -------------------------------------------------------------- |
-| D8  | Estratégia de desvio dinâmico | Fase 5         | Decidido (08/12): ADR-020                                      |
-| D9  | Comportamento dos obstáculos  | Fase 5         | Decidido (08/12): ADR-021                                      |
-| D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP (a Fase 2 segue assim)                         |
-| D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)                           |
-| D13 | Sensor da Fase 6              | Fase 6         | LIDAR 3D de 16 canais (ADR-023, proposta)                      |
-| D14 | Como tratar o desconhecido    | Fase 6         | Livre + replanejar + "só entra no que viu" (ADR-025, proposta) |
+| #   | Decisão                       | Quando decidir | Recomendação inicial                   |
+| --- | ----------------------------- | -------------- | -------------------------------------- |
+| D8  | Estratégia de desvio dinâmico | Fase 5         | Decidido (08/12): ADR-020              |
+| D9  | Comportamento dos obstáculos  | Fase 5         | Decidido (08/12): ADR-021              |
+| D10 | Estado do drone               | Fase 2 / bônus | Perfeito no MVP (a Fase 2 segue assim) |
+| D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)   |
+| D13 | Sensor da Fase 6              | Fase 6         | Decidido (09/12): ADR-023              |
+| D14 | Como tratar o desconhecido    | Fase 6         | Decidido (09/12): ADR-025              |
