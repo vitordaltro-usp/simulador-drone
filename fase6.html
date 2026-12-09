@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fase 6: LIDAR e mapa desconhecido · Simulador de Drone</title>
+  </head>
+  <body class="fase3 fase6">
+    <main>
+      <section class="area-cena" id="area-cena">
+        <div class="legenda">
+          <h1>Fase 6: LIDAR e mapa desconhecido</h1>
+          <p>
+            <b>V</b> voar · <b>M</b> mostrar/esconder o mundo verdadeiro · <b>R</b> parar ·
+            <b>C</b> câmera · <b>espaço</b> pausa
+          </p>
+          <p class="nota">
+            O drone começa sem mapa nenhum. Pontos coloridos: o que o LIDAR mediu nas últimas
+            varreduras (cor pela altura). Linhas vermelhas: os feixes da varredura atual. Cubos
+            amarelos → verde-petróleo: o mapa de crença (amarelo = pouca certeza). Cubos cinza
+            translúcidos: o mundo verdadeiro, que só a física enxerga.
+            <a href="./index.html">Hello world</a> · <a href="./fase1.html">Fase 1</a> ·
+            <a href="./fase2.html">Fase 2</a> · <a href="./fase3.html">Fase 3</a> ·
+            <a href="./fase4.html">Fase 4</a> · <a href="./fase5.html">Fase 5</a>
+          </p>
+          <p id="status"></p>
+          <p id="info"></p>
+          <pre id="diario"></pre>
+        </div>
+      </section>
+      <aside>
+        <div id="gui"></div>
+        <div id="graficos"></div>
+      </aside>
+    </main>
+    <script type="module" src="./src/ui/fase6.ts"></script>
+  </body>
+</html>

@@ -30,7 +30,11 @@ import {
 } from '../planning/obstaculosDinamicos';
 import { inflar } from '../planning/inflacao';
 import { planejar, type Plano } from '../planning/planejador';
-import type { EstadoInicialTrajetoria, OrdemTrajetoria } from '../planning/trajetoria';
+import type {
+  EstadoInicialTrajetoria,
+  OrdemTrajetoria,
+  TrajetoriaPolinomial,
+} from '../planning/trajetoria';
 import {
   OPCOES_TRAJETORIA_PADRAO,
   trajetoriaSegura,
@@ -95,6 +99,15 @@ export interface ConfigNavegador {
   opcoesReativo: OpcoesReativo;
   /** distância para considerar que chegou, m */
   raioChegada: number;
+  /**
+   * Fase 6 (ADR-025): "o ponto já foi visto livre?". Se definido, o trecho
+   * da trajetória dentro da distância de frenagem (+ `folgaVista`) precisa
+   * cair em células que o sensor já viu livres; senão o drone freia. null =
+   * não confere (o mapa é conhecido, como nas Fases 3 a 5).
+   */
+  conhecidoLivre: ((p_W: Vec3) => boolean) | null;
+  /** distância a mais além da frenagem que precisa estar vista, m */
+  folgaVista: number;
 }
 
 export const NAVEGADOR_PADRAO: ConfigNavegador = {
@@ -110,6 +123,8 @@ export const NAVEGADOR_PADRAO: ConfigNavegador = {
   reativo: true,
   opcoesReativo: REATIVO_PADRAO,
   raioChegada: 0.15,
+  conhecidoLivre: null,
+  folgaVista: 0.3,
 };
 
 export type TipoEvento =
@@ -172,6 +187,12 @@ export class NavegadorDinamico {
   private ultimaTentativaParado = -Infinity;
   /** ponto em que o drone segura posição quando freando/esperando */
   private pontoDeEspera: Vec3 = ZERO;
+  /** Fase 6: quantas vezes freou por não ter visto o caminho à frente */
+  vezesSemVisao = 0;
+  /** Fase 6: replanejamentos causados por paredes descobertas */
+  replanejamentosMapa = 0;
+  /** Fase 6: o mapa de crença mudou e a trajetória ainda não foi conferida */
+  private mapaPendente = false;
 
   constructor(
     readonly sim: Simulador3D,
@@ -303,6 +324,59 @@ export class NavegadorDinamico {
     return melhor;
   }
 
+  /**
+   * Fase 6: avisa que o mapa de crença (`crencaEstatica`, que o LIDAR
+   * atualiza no lugar) ganhou paredes novas. No próximo ciclo o navegador
+   * confere se o resto da trajetória ainda passa com a margem; se não,
+   * replaneja do estado atual (ou freia, se não achar caminho).
+   */
+  mapaMudou(): void {
+    this.mapaPendente = true;
+  }
+
+  /**
+   * O que falta da trajetória atual está livre no mapa de crença? Confere
+   * trechos retos de 0,1 s da trajetória, com a margem inteira (meia margem
+   * até `RAIO_TOLERANCIA` do drone, como no planejamento).
+   */
+  trajetoriaLivre(): boolean {
+    const seg = this.sim.trajetoria;
+    if (!seg || seg.etapa !== 'seguindo') return true;
+    const traj = seg.trajetoria;
+    const margem = this.config.margem;
+    const inicio = Math.min(Math.max(this.sim.tempo - seg.t0, 0), traj.duracao);
+    const p0 = traj.derivada(inicio, 0);
+    let anterior = p0;
+    for (let t = inicio + 0.1; ; t += 0.1) {
+      const p = traj.derivada(Math.min(t, traj.duracao), 0);
+      const m = distancia(anterior, p0) < RAIO_TOLERANCIA ? margem / 2 : margem;
+      if (!segmentoLivre(this.crencaEstatica, m, anterior, p, true)) return false;
+      if (t >= traj.duracao) return true;
+      anterior = p;
+    }
+  }
+
+  /**
+   * O trecho da trajetória a partir de `tInicio` até a distância de
+   * frenagem (v²/2a) + `folgaVista` passa só por células já vistas livres?
+   * Sempre true se `conhecidoLivre` não foi definido.
+   */
+  frenteVista(traj: TrajetoriaPolinomial, tInicio: number, v: number): boolean {
+    const livre = this.config.conhecidoLivre;
+    if (!livre) return true;
+    const alcance = (v * v) / (2 * this.config.limites.aMax) + this.config.folgaVista;
+    let anterior = traj.derivada(Math.min(Math.max(tInicio, 0), traj.duracao), 0);
+    let s = 0;
+    for (let t = Math.max(tInicio, 0); s <= alcance; t += 0.02) {
+      const p = traj.derivada(Math.min(t, traj.duracao), 0);
+      s += distancia(p, anterior);
+      anterior = p;
+      if (!livre(p)) return false;
+      if (t >= traj.duracao) break;
+    }
+    return true;
+  }
+
   /** Entrega a trajetória ao simulador. `jaVoando` = começa já (sem decolar). */
   private aplicar(t: TentativaPlano, tempo: number, jaVoando: boolean): void {
     const r = t.trajetoria!;
@@ -345,19 +419,50 @@ export class NavegadorDinamico {
     return t;
   }
 
+  /**
+   * Zera os integradores de velocidade em x e y (achado da Fase 6). Numa
+   * freada o erro de velocidade é enorme por meio segundo e o integrador
+   * (ki = 1, ADR-013) acumula ~1 m/s². Ao retomar, esse resto empurrava o
+   * drone para o lado por segundos: 15–25 cm de erro de seguimento, o
+   * bastante para raspar numa coluna. O de z fica: ele guarda o ajuste do
+   * empuxo para pairar.
+   */
+  private zerarIntegradoresHorizontais(): void {
+    const [px, py] = this.sim.controle.pidVel;
+    px.reiniciar();
+    py.reiniciar();
+  }
+
   /** Segura posição no ponto de parada mais próximo (freando). */
   private frear(motivo: string): void {
     const s = this.sim.estado;
     const v = norma(s.vel_W);
     // Ponto de parada com a aceleração máxima: d = v²/(2a), na direção do movimento.
-    const parada =
-      v > 0.05 ? somaEscalada(s.pos_W, s.vel_W, v / (2 * this.config.limites.aMax)) : s.pos_W;
+    const dParada = (v * v) / (2 * this.config.limites.aMax);
+    // Com trajetória em andamento, o ponto de parada fica SOBRE ela (que já
+    // foi conferida contra o mapa), na distância de frenagem; em linha reta
+    // pela velocidade, numa curva, ele poderia cair perto de uma parede.
+    const seg = this.sim.trajetoria;
+    let parada = v > 0.05 ? somaEscalada(s.pos_W, s.vel_W, dParada / v) : s.pos_W;
+    if (seg && seg.etapa === 'seguindo' && v > 0.05) {
+      const traj = seg.trajetoria;
+      let t = Math.min(Math.max(this.sim.tempo - seg.t0, 0), traj.duracao);
+      let p = traj.derivada(t, 0);
+      for (let andado = 0; andado < dParada && t < traj.duracao;) {
+        t = Math.min(t + 0.02, traj.duracao);
+        const q = traj.derivada(t, 0);
+        andado += distancia(p, q);
+        p = q;
+      }
+      parada = p;
+    }
     const ok = segmentoLivre(this.crencaEstatica, this.config.margem, s.pos_W, parada, true);
     this.pontoDeEspera = ok ? parada : s.pos_W;
     const psi = this.sim.trajetoria?.rumo ?? guinada(s.q_WB);
     this.sim.definirTrajetoria(null);
     this.sim.alvo = { pos_W: this.pontoDeEspera, psi };
     this.estado = 'freando';
+    this.zerarIntegradoresHorizontais();
     this.ultimaTentativaParado = this.sim.tempo;
     this.evento('freou', `Freando: ${motivo}.`);
   }
@@ -467,9 +572,23 @@ export class NavegadorDinamico {
       if (!emTrajetoria) return;
 
       const desdeUltimo = tempo - this.ultimoReplanejamento;
+      // Fase 6: o mapa de crença mudou (LIDAR). A trajetória ainda passa?
+      let bloqueada = false;
+      if (this.mapaPendente && desdeUltimo >= c.intervaloMinimo) {
+        this.mapaPendente = false;
+        bloqueada = !this.trajetoriaLivre();
+      }
       const periodico =
         c.intervaloPeriodico > 0 && obstaculos.length > 0 && desdeUltimo >= c.intervaloPeriodico;
-      if (!(conflito && desdeUltimo >= c.intervaloMinimo) && !periodico) return;
+      if (!(conflito && desdeUltimo >= c.intervaloMinimo) && !periodico && !bloqueada) {
+        // Fase 6: não entrar em espaço que o sensor ainda não viu.
+        const v = norma(seg.referencia.vel_W ?? ZERO);
+        if (!this.frenteVista(seg.trajetoria, tempo - seg.t0, v)) {
+          this.vezesSemVisao++;
+          this.frear('o caminho logo à frente ainda não foi visto');
+        }
+        return;
+      }
 
       // Replaneja a partir da referência atual (sem o desvio reativo, que é
       // temporário), para a trajetória nova emendar sem solavanco.
@@ -480,13 +599,16 @@ export class NavegadorDinamico {
       if (t.ok) {
         this.aplicar(t, tempo, true);
         this.replanejamentos++;
+        if (bloqueada) this.replanejamentosMapa++;
         this.evento(
           'replanejou',
           conflito
             ? `Conflito previsto com o obstáculo ${conflito.id} em ${(conflito.tempo - tempo).toFixed(1)} s: replanejou.`
-            : 'Replanejamento periódico.',
+            : bloqueada
+              ? 'O mapa mostrou uma parede no caminho: replanejou.'
+              : 'Replanejamento periódico.',
         );
-      } else if (conflito) {
+      } else if (conflito || bloqueada) {
         this.frear(`não achou desvio (${t.motivo})`);
       } else {
         this.ultimoReplanejamento = tempo; // periódico falhou: segue o plano atual
@@ -503,7 +625,11 @@ export class NavegadorDinamico {
       const inicio = estadoInicialNosLimites({ vel_W: s.vel_W }, c.limites);
       const t = this.planejarDe(s.pos_W, inicio, obstaculos, tempo);
       this.ultimaTentativa = t;
+      if (t.ok && !this.frenteVista(t.trajetoria!.trajetoria, 0, norma(s.vel_W))) {
+        return; // Fase 6: o plano entra em espaço não visto; continua esperando
+      }
       if (t.ok) {
+        this.zerarIntegradoresHorizontais();
         this.aplicar(t, tempo, true);
         this.replanejamentos++;
         this.evento('retomou', 'Caminho livre de novo: retomou o voo.');
@@ -512,7 +638,9 @@ export class NavegadorDinamico {
       // Sem caminho nem no mapa estático (o A* falha sem obstáculos)?
       // Então não adianta esperar.
       const soEstatico = this.planejarDe(s.pos_W, undefined, [], tempo);
-      if (!soEstatico.ok && soEstatico.plano?.motivo !== 'ok') {
+      // (Largada bloqueada não conta: o drone pode sair dali com a camada
+      // reativa, ou o mapa do LIDAR pode mudar.)
+      if (!soEstatico.ok && soEstatico.plano && soEstatico.plano.motivo !== 'ok') {
         this.estado = 'sem-caminho';
         this.evento('sem-caminho', `Sem caminho mesmo sem obstáculos: ${soEstatico.motivo}.`);
       }
