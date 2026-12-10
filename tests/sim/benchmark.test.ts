@@ -107,4 +107,9 @@ describe('ensaios de controle (seção 9)', () => {
       expect(r.erroRms).toBeLessThan(0.15);
     }
   });
+
+  it('robustez: com 40% a mais de massa o drone não fica preso na decolagem', () => {
+    const r = vooRobustez(1.4, 0);
+    expect(r.resultado).not.toBe('tempo-esgotado');
+  });
 });

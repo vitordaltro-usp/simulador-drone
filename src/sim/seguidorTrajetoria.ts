@@ -44,6 +44,13 @@ export type EtapaSeguidor = 'decolando' | 'seguindo' | 'terminou';
 /** Critério para começar a trajetória depois da decolagem (igual ao da missão da Fase 3). */
 const RAIO_INICIO = 0.1;
 const VEL_INICIO = 0.3;
+/**
+ * Fase 7: se depois deste tempo decolando o drone ainda não chegou a
+ * `RAIO_INICIO` do começo (massa muito diferente da nominal ou vento forte
+ * deixam um erro que o integrador limitado não apaga), começa assim mesmo,
+ * desde que esteja quase parado. Antes ele ficava pairando para sempre.
+ */
+export const TEMPO_DECOLAGEM_MAX = 6;
 
 export class SeguidorTrajetoria {
   etapa: EtapaSeguidor = 'decolando';
@@ -58,6 +65,10 @@ export class SeguidorTrajetoria {
   /** desvio aplicado agora (filtrado), m */
   desvio_W: Vec3 = ZERO;
   private tAnterior: number | null = null;
+  /** instante da primeira atualização (início da decolagem) */
+  private tDecolagem: number | null = null;
+  /** true se a trajetória começou pelo tempo limite, longe do ponto inicial */
+  comecouPorTempo = false;
 
   constructor(
     readonly trajetoria: TrajetoriaPolinomial,
@@ -90,6 +101,8 @@ export class SeguidorTrajetoria {
     this.desvioAlvo_W = ZERO;
     this.desvio_W = ZERO;
     this.tAnterior = null;
+    this.tDecolagem = null;
+    this.comecouPorTempo = false;
   }
 
   /** Começa a trajetória já, sem decolar até o início (replanejamento em voo). */
@@ -125,9 +138,14 @@ export class SeguidorTrajetoria {
     const traj = this.trajetoria;
     if (this.etapa === 'decolando') {
       const inicio = traj.derivada(0, 0);
-      if (distancia(pos_W, inicio) < RAIO_INICIO && norma(vel_W) < VEL_INICIO) {
+      this.tDecolagem ??= tempo;
+      const parado = norma(vel_W) < VEL_INICIO;
+      const perto = distancia(pos_W, inicio) < RAIO_INICIO;
+      const esgotou = tempo - this.tDecolagem >= TEMPO_DECOLAGEM_MAX;
+      if (parado && (perto || esgotou)) {
         this.etapa = 'seguindo';
         this.t0 = tempo;
+        this.comecouPorTempo = !perto;
       } else {
         return { pos_W: inicio, psi: this.psi };
       }

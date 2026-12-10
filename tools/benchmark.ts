@@ -55,8 +55,8 @@ const linhasRobustez = MASSAS_ROBUSTEZ.map((m) => [
     const r = vooRobustez(m, v);
     return r.resultado === 'chegou'
       ? `chegou, ${f(r.tempo, 1)} s, erro ${f(r.erroRms * 100, 0)} cm`
-      : r.resultado === 'tempo-esgotado'
-        ? 'travou antes de começar'
+      : r.resultado === 'bateu-parede'
+        ? `bateu na parede em ${f(r.tempo, 1)} s`
         : r.resultado;
   }),
 ]);
