@@ -391,13 +391,19 @@
             </summary>
             <div class="corpo">
               <p>Duas operações aparecem o tempo todo:</p>
-              <div class="eq">a · b = aₓbₓ + a_yb_y + a_zb_z = |a| |b| cos(ângulo entre eles)</div>
+              <div class="eq">
+                $$\mathbf a\cdot\mathbf b = a_x b_x + a_y b_y + a_z b_z = \lVert\mathbf
+                a\rVert\,\lVert\mathbf b\rVert\cos\alpha$$
+              </div>
               <p>
                 O <b>produto escalar</b> diz "quanto de a está na direção de b". Se é zero, são
                 perpendiculares. O controle usa isso para projetar a força desejada no eixo atual do
                 drone.
               </p>
-              <div class="eq">a × b = (a_yb_z − a_zb_y, a_zbₓ − aₓb_z, aₓb_y − a_ybₓ)</div>
+              <div class="eq">
+                $$\mathbf a\times\mathbf b = \begin{pmatrix} a_y b_z - a_z b_y\\ a_z b_x - a_x b_z\\
+                a_x b_y - a_y b_x\end{pmatrix}$$
+              </div>
               <p>
                 O <b>produto vetorial</b> dá um vetor perpendicular aos dois, com tamanho |a| |b|
                 sen(ângulo) e sentido pela regra da mão direita. Torque é um produto vetorial: τ = r
@@ -434,7 +440,10 @@
             inclinou de lado (<b>rolagem</b> φ). É ótimo para pessoas, e ruim para contas.
           </div>
           <p>Em 2D é fácil: uma rotação é um ângulo só, e girar um ponto (x, y) por θ dá</p>
-          <div class="eq">x' = x·cos θ − y·sen θ y' = x·sen θ + y·cos θ</div>
+          <div class="eq">
+            $$\begin{aligned} x' &amp;= x\cos\theta - y\sen\theta\\ y' &amp;= x\sen\theta +
+            y\cos\theta\end{aligned}$$
+          </div>
           <p>
             Em 3D a rotação pode ser em torno de qualquer eixo, e girar em ordens diferentes dá
             resultados diferentes (pegue um livro, gire 90° para frente e depois 90° de lado; agora
@@ -492,7 +501,7 @@
             conseguiu. Em 1843 percebeu que precisava de <b>três</b>, i, j e k, e de quatro números
             no total. A regra que ele gravou numa ponte de Dublin:
           </p>
-          <div class="eq">i² = j² = k² = i·j·k = −1</div>
+          <div class="eq">$$i^2 = j^2 = k^2 = ijk = -1$$</div>
           <p>
             Dela sai que i·j = k, j·k = i, k·i = j, mas j·i = −k: a ordem importa, como nas rotações
             3D. Um quatérnio é q = w + x·i + y·j + z·k, que o código guarda como
@@ -501,12 +510,18 @@
 
           <h4>Passo 3: o quatérnio de uma rotação</h4>
           <p>Para girar um ângulo θ em torno do eixo unitário n:</p>
-          <div class="eq">q = ( cos(θ/2), sen(θ/2)·nₓ, sen(θ/2)·n_y, sen(θ/2)·n_z )</div>
+          <div class="eq">
+            $$q = \Big(\cos\tfrac{\theta}{2},\;\; \sen\tfrac{\theta}{2}\,n_x,\;\;
+            \sen\tfrac{\theta}{2}\,n_y,\;\; \sen\tfrac{\theta}{2}\,n_z\Big)$$
+          </div>
           <p>
             Esse q sempre tem tamanho 1 (cos² + sen² = 1). E para girar um vetor v, escrevemos v
             como quatérnio "puro" (0, v) e fazemos um sanduíche:
           </p>
-          <div class="eq">v' = q ⊗ (0, v) ⊗ q* onde q* = (w, −x, −y, −z) é o conjugado</div>
+          <div class="eq">
+            $$\mathbf v' = q \otimes (0, \mathbf v) \otimes q^{*}, \qquad q^{*} = (w, -x, -y, -z)\
+            \text{(o conjugado)}$$
+          </div>
           <p>
             <b>Por que θ/2?</b> Porque v aparece multiplicado por q dos dois lados: cada lado gira
             "metade". Isso tem uma consequência curiosa que você pode ver no interativo:
@@ -535,7 +550,7 @@
             O simulador precisa atualizar a orientação a cada passo, dado que o drone gira com
             velocidade angular ω (medida no corpo, em rad/s). A derivada do quatérnio é
           </p>
-          <div class="eq">q̇ = ½ · q ⊗ (0, ω_B)</div>
+          <div class="eq">$$\dot q = \tfrac12\, q \otimes (0,\ \boldsymbol\omega_B)$$</div>
           <p>
             O integrador (seção de <a href="#integracao">integração</a>) soma isso passo a passo.
             Com o erro de arredondamento, |q| se afasta de 1 bem devagar; dividir q por |q| depois
@@ -549,8 +564,8 @@
             <div class="corpo">
               <p>Escrevendo p = (p<sub>w</sub>, <b>p</b>) e q = (q<sub>w</sub>, <b>q</b>):</p>
               <div class="eq">
-                p ⊗ q = ( p_w q_w − <b>p</b>·<b>q</b>, p_w <b>q</b> + q_w <b>p</b> + <b>p</b> ×
-                <b>q</b> )
+                $$p \otimes q = \big(\,p_w q_w - \mathbf p\cdot\mathbf q,\;\; p_w\,\mathbf q +
+                q_w\,\mathbf p + \mathbf p\times\mathbf q\,\big)$$
               </div>
               <p>
                 O termo <b>p</b> × <b>q</b> é o que faz a ordem importar. O <b>mapa exponencial</b>
@@ -676,12 +691,14 @@
                 f<sub>dir</sub>.
               </p>
               <div class="eq">
-                F = f_esq + f_dir M = braço · (f_esq − f_dir) m·ÿ = −F·sen φ m·z̈ = F·cos φ − m·g I·φ̈
-                = M
+                $$\begin{aligned} F &amp;= f_\text{esq} + f_\text{dir} &amp; M &amp;=
+                \ell\,(f_\text{esq} - f_\text{dir})\\[4pt] m\,\ddot y &amp;= -F\sen\varphi &amp;
+                m\,\ddot z &amp;= F\cos\varphi - m g\\[4pt] I\,\ddot\varphi &amp;= M \end{aligned}$$
               </div>
               <p>
-                O sinal de ÿ é negativo porque, com a câmera no leste olhando para oeste, rolar
-                positivo (para a esquerda do drone, que é a direita da tela) empurra para −y.
+                Aqui ℓ é o braço (do centro ao rotor). O sinal de ÿ é negativo porque, com a câmera
+                no leste olhando para oeste, rolar positivo (para a esquerda do drone, que é a
+                direita da tela) empurra para −y.
               </p>
             </div>
           </details>
@@ -751,8 +768,10 @@
             <div class="corpo">
               <p>Com d = braço/√2 e κ = torque/empuxo da hélice, a física é linear:</p>
               <div class="eq">
-                ┌ T ┐ ┌ 1 1 1 1 ┐ ┌f1┐ │ τx │ = │ −d +d +d −d │ │f2│ │ τy │ │ −d +d −d +d │ │f3│ └
-                τz ┘ └ −κ −κ +κ +κ ┘ └f4┘
+                $$\begin{pmatrix} T\\ \tau_x\\ \tau_y\\ \tau_z \end{pmatrix} = \begin{pmatrix} 1
+                &amp; 1 &amp; 1 &amp; 1\\ -d &amp; +d &amp; +d &amp; -d\\ -d &amp; +d &amp; -d &amp;
+                +d\\ -\kappa &amp; -\kappa &amp; +\kappa &amp; +\kappa \end{pmatrix} \begin{pmatrix}
+                f_1\\ f_2\\ f_3\\ f_4 \end{pmatrix}$$
               </div>
               <p>
                 O mixer é a inversa dessa matriz. Como as linhas são ortogonais, a inversa é a
@@ -792,9 +811,14 @@
             termo que aparece porque o corpo que gira está ele mesmo girando.
           </div>
           <div class="eq">
-            ṗ = v a posição muda com a velocidade m·v̇ = m·g + R(q)·(0, 0, T) + arrasto forças, no
-            mundo q̇ = ½ · q ⊗ (0, ω) a orientação muda com a velocidade angular J·ω̇ = τ − ω × (J·ω)
-            torques, no corpo Ω̇ᵢ = (Ω_cmd,i − Ωᵢ) / τ_m cada motor demora ~20 ms para responder
+            $$\begin{aligned} \dot{\mathbf p} &amp;= \mathbf v &amp;&amp; \text{a posição muda com a
+            velocidade}\\ m\,\dot{\mathbf v} &amp;= m\,\mathbf g +
+            R(q)\begin{pmatrix}0\\0\\T\end{pmatrix} + \mathbf D &amp;&amp; \text{forças, no mundo}\\
+            \dot q &amp;= \tfrac12\, q\otimes(0,\ \boldsymbol\omega) &amp;&amp; \text{a orientação
+            muda com a velocidade angular}\\ J\,\dot{\boldsymbol\omega} &amp;= \boldsymbol\tau -
+            \boldsymbol\omega\times(J\boldsymbol\omega) &amp;&amp; \text{torques, no corpo}\\
+            \dot\Omega_i &amp;= \frac{\Omega_{\text{cmd},i} - \Omega_i}{\tau_m} &amp;&amp;
+            \text{cada motor demora}\sim 20\text{ ms} \end{aligned}$$
           </div>
           <p>
             Leia linha por linha: o empuxo T está no "cima" do corpo e R(q) o leva para o mundo; a
@@ -855,9 +879,13 @@
             <summary><span class="rotulo">matemática</span>As fórmulas</summary>
             <div class="corpo">
               <div class="eq">
-                Euler explícito: x ← x + f(x)·dt Euler semi-implícito: v ← v + a(x)·dt, depois p ← p
-                + v·dt RK4: k1 = f(x) k2 = f(x + k1·dt/2) k3 = f(x + k2·dt/2) k4 = f(x + k3·dt) x ←
-                x + (k1 + 2k2 + 2k3 + k4)·dt/6
+                $$\begin{aligned} &amp;\text{Euler explícito:} &amp;&amp; x \leftarrow x +
+                f(x)\,\Delta t\\[4pt] &amp;\text{Euler semi-implícito:} &amp;&amp; v \leftarrow v +
+                a(p)\,\Delta t, \quad p \leftarrow p + v\,\Delta t\\[4pt] &amp;\text{RK4:}
+                &amp;&amp; k_1 = f(x), \quad k_2 = f\big(x + \tfrac{\Delta t}{2}k_1\big), \quad k_3
+                = f\big(x + \tfrac{\Delta t}{2}k_2\big), \quad k_4 = f(x + \Delta t\,k_3)\\ &amp;
+                &amp;&amp; x \leftarrow x + \tfrac{\Delta t}{6}\,(k_1 + 2k_2 + 2k_3 + k_4)
+                \end{aligned}$$
               </div>
             </div>
           </details>
@@ -972,8 +1000,11 @@
             <div class="corpo">
               <p>Para o "drone que só sobe e desce" (z̈ = a) com a lei PD a = kp·e − kd·ż:</p>
               <div class="eq">
-                z̈ + kd·ż + kp·z = kp·z_ref compare com z̈ + 2ζωₙ·ż + ωₙ²·z = ωₙ²·z_ref ωₙ = √kp
-                (rapidez) ζ = kd / (2·√kp) (amortecimento: 1 = crítico, &lt; 1 oscila, &gt; 1 lento)
+                $$\ddot z + k_d\,\dot z + k_p\,z = k_p\,z_\text{ref} \quad\longleftrightarrow\quad
+                \ddot z + 2\zeta\omega_n\,\dot z + \omega_n^2\,z = \omega_n^2\,z_\text{ref}$$
+                $$\omega_n = \sqrt{k_p}\ \ \text{(rapidez)}, \qquad \zeta = \frac{k_d}{2\sqrt{k_p}}\
+                \ \text{(amortecimento: } \zeta = 1 \text{ crítico, } \zeta &lt; 1 \text{ oscila, }
+                \zeta &gt; 1 \text{ lento)}$$
               </div>
               <p>
                 Com kp = 16 e kd = 8, ωₙ = 4 rad/s e ζ = 1: é o ganho de altura da Fase 1. Com uma
@@ -1034,8 +1065,11 @@
                 a<sub>z</sub>), então:
               </p>
               <div class="eq">
-                φ_ref = atan2(−a_y, g + a_z) (limitado a ±35°) F = m·(g + a_z) / cos φ (com o φ
-                atual: inclinado, precisa de mais empuxo) M = I · PID_φ(φ_ref − φ)
+                $$\begin{aligned} \varphi_\text{ref} &amp;= \operatorname{atan2}(-a_y,\ g + a_z)
+                &amp;&amp; \text{limitado a } \pm 35^\circ\\ F &amp;= \frac{m\,(g +
+                a_z)}{\cos\varphi} &amp;&amp; \text{com o } \varphi \text{ atual: inclinado, precisa
+                de mais empuxo}\\ M &amp;= I\cdot \mathrm{PID}_\varphi(\varphi_\text{ref} - \varphi)
+                \end{aligned}$$
               </div>
             </div>
           </details>
@@ -1064,8 +1098,11 @@
             PX4:
           </p>
           <div class="eq">
-            posição ─P─► velocidade ─PI─► aceleração ─► (atitude, empuxo) ─P─► taxa angular ─PID─►
-            torque ─► mixer 100 Hz 250 Hz 500 Hz
+            $$\begin{aligned} &amp;\text{posição} \xrightarrow{\;P\;} \text{velocidade}
+            \xrightarrow{\;PI\;} \text{aceleração} &amp;&amp; \text{100 Hz}\\ &amp;\longrightarrow
+            (\text{atitude, empuxo}) \xrightarrow{\;P\;} \text{taxa angular} &amp;&amp; \text{250
+            Hz}\\ &amp;\xrightarrow{\;PID\;} \text{torque} \longrightarrow \text{mixer}
+            \longrightarrow \text{motores} &amp;&amp; \text{500 Hz} \end{aligned}$$
           </div>
           <ul>
             <li>
@@ -1169,8 +1206,8 @@
           <h4>A ideia do A*: um palpite que nunca exagera</h4>
           <p>O A* (Hart, Nilsson e Raphael, 1968) ordena a fila por</p>
           <div class="eq">
-            f(n) = g(n) + h(n) g(n) = quanto custou chegar em n (exato) h(n) = estimativa de quanto
-            falta de n até a chegada (a heurística)
+            $$f(n) = \underbrace{g(n)}_{\text{custo exato da largada até } n} +
+            \underbrace{h(n)}_{\text{estimativa do que falta até a chegada}}$$
           </div>
           <p>
             Com h = 0, é o Dijkstra. Com um bom h, a busca "puxa" para o destino e expande muito
@@ -1181,7 +1218,10 @@
             de 8 vizinhos, a melhor é a distância <b>octil</b>: o custo exato do caminho sem
             obstáculos, andando na diagonal enquanto dá e reto no resto.
           </p>
-          <div class="eq">octil(Δi, Δj) = max − min + √2 · min com max e min de |Δi| e |Δj|</div>
+          <div class="eq">
+            $$\operatorname{octil}(\Delta i, \Delta j) = \max - \min + \sqrt2\,\min, \qquad
+            \text{com } \max, \min \text{ de } |\Delta i|, |\Delta j|$$
+          </div>
 
           <h4>O algoritmo, em português</h4>
           <ol>
@@ -1378,11 +1418,12 @@
               <td>aceleração angular, ou seja, torque, ou seja, diferença entre motores</td>
             </tr>
           </table>
-          <p>
-            Minimizar o snap (∫ |p⁗(t)|² dt) é pedir uma curva em que os motores mudem o mínimo
-            possível. Mellinger e Kumar (2011) mostraram que isso funciona muito bem para
-            quadricópteros.
-          </p>
+          <p>Minimizar o snap é pedir uma curva em que os motores mudem o mínimo possível:</p>
+          <div class="eq">
+            $$\min_{\mathbf p(t)} \; J = \int_0^{T} \big\lVert \mathbf p^{(4)}(t) \big\rVert^2 \,
+            dt$$
+          </div>
+          <p>Mellinger e Kumar (2011) mostraram que isso funciona muito bem para quadricópteros.</p>
           <h4>Como se calcula</h4>
           <p>
             A conta de cálculo de variações mostra que a curva ótima, entre dois pontos, é um
@@ -1444,11 +1485,13 @@
                   <td><b>8M</b></td>
                 </tr>
               </table>
-              <p>
-                Com um trecho só, a solução tem forma fechada: p(τ) = p₀ + (p₁ − p₀)·(35τ⁴ − 84τ⁵ +
-                70τ⁶ − 20τ⁷), com τ = t/T. O minimum jerk é o mesmo raciocínio com grau 5: 10τ³ −
-                15τ⁴ + 6τ⁵.
-              </p>
+              <p>Com um trecho só, a solução tem forma fechada (com τ = t/T):</p>
+              <div class="eq">
+                $$\begin{aligned} \text{minimum snap:}\quad &amp; \mathbf p(\tau) = \mathbf p_0 +
+                (\mathbf p_1 - \mathbf p_0)\,(35\tau^4 - 84\tau^5 + 70\tau^6 - 20\tau^7)\\
+                \text{minimum jerk:}\quad &amp; \mathbf p(\tau) = \mathbf p_0 + (\mathbf p_1 -
+                \mathbf p_0)\,(10\tau^3 - 15\tau^4 + 6\tau^5) \end{aligned}$$
+              </div>
             </div>
           </details>
           <details class="nivel codigo">

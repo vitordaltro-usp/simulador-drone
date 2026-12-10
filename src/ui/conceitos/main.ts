@@ -1,3 +1,5 @@
+import 'katex/dist/katex.min.css';
+import renderMathInElement from 'katex/contrib/auto-render';
 import './conceitos.css';
 import { demoAEstrela } from './demoAEstrela';
 import { demoIntegradores } from './demoIntegradores';
@@ -11,6 +13,19 @@ import { demoSnap } from './demoSnap';
 // Página de conceitos: texto em conceitos.html, interativos aqui.
 // Cada interativo só é montado quando chega perto da tela, e só anima
 // enquanto está visível (ver animarQuandoVisivel em util.ts).
+
+// Equações em LaTeX no HTML: $$…$$ em bloco e \(…\) no meio do texto.
+const principal = document.querySelector('main');
+if (principal) {
+  renderMathInElement(principal, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '\\(', right: '\\)', display: false },
+    ],
+    macros: { '\\sen': '\\operatorname{sen}' },
+    throwOnError: false,
+  });
+}
 
 const DEMOS: Record<string, (raiz: HTMLElement) => void> = {
   quaternio: demoQuaternio,
