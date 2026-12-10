@@ -195,6 +195,10 @@ export class NavegadorDinamico {
   private mapaPendente = false;
   /** Fase extra: a chegada mudou com o drone seguindo; replanejar no próximo ciclo */
   private replanejarJa = false;
+  /** quantas vezes o planejador rodou (A* + trajetória), com sucesso ou não */
+  planejamentos = 0;
+  /** CPU gasta no planejador (A* + trajetória), ms (soma; Fase 7, benchmark) */
+  msPlanejamento = 0;
   /** a chegada para a qual a trajetória atual foi planejada */
   private chegadaPlanejada: Indice3 | null = null;
 
@@ -221,6 +225,21 @@ export class NavegadorDinamico {
    * `inicio` = estado em movimento (replanejamento em voo); ausente = parado.
    */
   planejarDe(
+    pos_W: Vec3,
+    inicio: EstadoInicialTrajetoria | undefined,
+    obstaculos: readonly ObstaculoRastreado[],
+    tempo: number,
+  ): TentativaPlano {
+    const t0 = performance.now();
+    try {
+      return this.planejarDeSemMedir(pos_W, inicio, obstaculos, tempo);
+    } finally {
+      this.planejamentos++;
+      this.msPlanejamento += performance.now() - t0;
+    }
+  }
+
+  private planejarDeSemMedir(
     pos_W: Vec3,
     inicio: EstadoInicialTrajetoria | undefined,
     obstaculos: readonly ObstaculoRastreado[],

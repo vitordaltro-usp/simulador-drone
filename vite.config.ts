@@ -6,10 +6,12 @@ export default defineConfig({
   base: './',
   build: {
     chunkSizeWarningLimit: 800, // three.js sozinho passa de 500 kB
-    // Uma página por fase: hello world 3D (0), drone planar (1), quad 3D (2) e mapa + A* (3) trajetória suave (4), obstáculos dinâmicos (5) LIDAR (6) e a fase extra, só com a direção do destino (6b). Mais a página de conceitos, que explica tudo do zero.
+    // Página inicial (portfólio), uma página por fase (0 a 6b), a página de
+    // conceitos (em português e inglês) e o benchmark.
     rollupOptions: {
       input: {
         main: 'index.html',
+        fase0: 'fase0.html',
         fase1: 'fase1.html',
         fase2: 'fase2.html',
         fase3: 'fase3.html',
@@ -19,6 +21,7 @@ export default defineConfig({
         fase6b: 'fase6b.html',
         conceitos: 'conceitos.html',
         conceitosEn: 'conceitos-en.html',
+        benchmark: 'benchmark.html',
       },
     },
   },
