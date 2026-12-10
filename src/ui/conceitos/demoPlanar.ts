@@ -26,6 +26,7 @@ import {
   seletor,
   slider,
   Tela,
+  t,
 } from './util';
 
 const RAD = Math.PI / 180;
@@ -59,7 +60,7 @@ export function demoSemControle(raiz: HTMLElement): void {
   };
   const g = (v: number) => `${fmt(v * 1000, 1)} mN`;
   const sE = slider(controles, {
-    rotulo: 'Rotor esquerdo',
+    rotulo: t('Rotor esquerdo', 'Left rotor'),
     min: 0,
     max: p.empuxoMaxRotor,
     passo: 0.0005,
@@ -68,7 +69,7 @@ export function demoSemControle(raiz: HTMLElement): void {
     aoMudar: (v) => (u.fEsq = v),
   });
   const sD = slider(controles, {
-    rotulo: 'Rotor direito',
+    rotulo: t('Rotor direito', 'Right rotor'),
     min: 0,
     max: p.empuxoMaxRotor,
     passo: 0.0005,
@@ -78,17 +79,17 @@ export function demoSemControle(raiz: HTMLElement): void {
   });
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Pairar (m·g/2 em cada)', () => {
+  botao(botoes, t('Pairar (m·g/2 em cada)', 'Hover (m·g/2 each)'), () => {
     sE.valor = hover;
     sD.valor = hover;
     reiniciar();
   });
-  botao(botoes, 'Subir', () => {
+  botao(botoes, t('Subir', 'Climb'), () => {
     sE.valor = hover * 1.2;
     sD.valor = hover * 1.2;
   });
-  botao(botoes, 'Reiniciar', reiniciar);
-  botaoQuebrar(botoes, 'Só 1% a mais na esquerda', () => {
+  botao(botoes, t('Reiniciar', 'Reset'), reiniciar);
+  botaoQuebrar(botoes, t('Só 1% a mais na esquerda', 'Just 1% more on the left'), () => {
     reiniciar();
     sE.valor = hover * 1.01;
     sD.valor = hover;
@@ -114,9 +115,9 @@ export function demoSemControle(raiz: HTMLElement): void {
     const ay = (-F * Math.sin(s.phi)) / p.massa;
     const az = (F * Math.cos(s.phi)) / p.massa - G;
     saida.innerHTML = `
-      <div>Empuxo total F = ${fmt(F * 1000, 1)} mN (peso m·g = ${fmt(p.massa * G * 1000, 1)} mN)</div>
-      <div>Momento M = braço·(f<sub>esq</sub> − f<sub>dir</sub>) = ${fmt(M * 1e6, 1)} µN·m</div>
-      <div>Aceleração angular α = M/I = ${fmt(M / p.inercia, 0)} rad/s²</div>
+      <div>${t('Empuxo total F =', 'Total thrust F =')} ${fmt(F * 1000, 1)} mN ${t('(peso m·g =', '(weight m·g =')} ${fmt(p.massa * G * 1000, 1)} mN)</div>
+      <div>${t('Momento M = braço·', 'Moment M = arm·')}(f<sub>${t('esq', 'left')}</sub> − f<sub>${t('dir', 'right')}</sub>) = ${fmt(M * 1e6, 1)} µN·m</div>
+      <div>${t('Aceleração angular', 'Angular acceleration')} α = M/I = ${fmt(M / p.inercia, 0)} rad/s²</div>
       <div>φ = ${fmt(s.phi / RAD, 1)}°, ÿ = ${fmt(ay)} m/s², z̈ = ${fmt(az)} m/s²</div>`;
   });
 }
@@ -173,29 +174,29 @@ export function demoCascata(raiz: HTMLElement): void {
   };
   const sel = seletor(
     controles,
-    'Ganhos',
+    t('Ganhos', 'Gains'),
     [
-      ['padrao', 'Padrão do projeto'],
-      ['kdBaixo', 'Pouco amortecimento (kd baixo)'],
-      ['anguloLento', 'Laço interno lento'],
-      ['instavel', 'Ganho de ângulo alto demais'],
+      ['padrao', t('Padrão do projeto', 'Project default')],
+      ['kdBaixo', t('Pouco amortecimento (kd baixo)', 'Little damping (low kd)')],
+      ['anguloLento', t('Laço interno lento', 'Slow inner loop')],
+      ['instavel', t('Ganho de ângulo alto demais', 'Angle gain too high')],
     ] as const,
     'padrao',
     (v) => aplicar(v),
   );
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Degrau de 1,5 m', () => {
+  botao(botoes, t('Degrau de 1,5 m', '1.5 m step'), () => {
     sim.referencia = { y: sim.referencia.y > 0 ? -1 : 1, z: 1.5 };
   });
-  botao(botoes, 'Empurrão', () => sim.empurrar(0.12, 0, 0.1));
-  botao(botoes, 'Reiniciar', () => {
+  botao(botoes, t('Empurrão', 'Push'), () => sim.empurrar(0.12, 0, 0.1));
+  botao(botoes, t('Reiniciar', 'Reset'), () => {
     sel.value = 'padrao';
     aplicar('padrao');
     sim.reiniciar(estadoInicial(0, 1));
     sim.referencia = { y: 1, z: 1.5 };
   });
-  botaoQuebrar(botoes, 'Laço interno lento', () => {
+  botaoQuebrar(botoes, t('Laço interno lento', 'Slow inner loop'), () => {
     sel.value = 'anguloLento';
     aplicar('anguloLento');
     sim.referencia = { y: sim.referencia.y > 0 ? -1 : 1, z: 1.5 };
@@ -250,26 +251,38 @@ export function demoCascata(raiz: HTMLElement): void {
       telaG.ctx,
       { x: 0, y: 0, w: meio, h: telaG.altura },
       [
-        { x: hist.t, y: hist.yRef, cor: CORES.verde, rotulo: 'y alvo', tracejada: true },
+        {
+          x: hist.t,
+          y: hist.yRef,
+          cor: CORES.verde,
+          rotulo: t('y alvo', 'y target'),
+          tracejada: true,
+        },
         { x: hist.t, y: hist.y, cor: CORES.azul, rotulo: 'y' },
       ],
-      { xMin: xMax - 8, xMax, yMin: -2.5, yMax: 2.5, rotuloY: 'posição (m)' },
+      { xMin: xMax - 8, xMax, yMin: -2.5, yMax: 2.5, rotuloY: t('posição (m)', 'position (m)') },
     );
     grafico(
       telaG.ctx,
       { x: meio, y: 0, w: meio, h: telaG.altura },
       [
-        { x: hist.t, y: hist.phiRef, cor: CORES.verde, rotulo: 'φ pedido', tracejada: true },
+        {
+          x: hist.t,
+          y: hist.phiRef,
+          cor: CORES.verde,
+          rotulo: t('φ pedido', 'φ commanded'),
+          tracejada: true,
+        },
         { x: hist.t, y: hist.phi, cor: CORES.amarelo, rotulo: 'φ' },
       ],
-      { xMin: xMax - 8, xMax, yMin: -45, yMax: 45, rotuloY: 'ângulo (°)' },
+      { xMin: xMax - 8, xMax, yMin: -45, yMax: 45, rotuloY: t('ângulo (°)', 'angle (°)') },
     );
     const gy = sim.controle.pidY.ganhos;
     const gp = sim.controle.pidPhi.ganhos;
     saida.innerHTML = `
-      <div>Laço externo (posição): kp = ${fmt(gy.kp, 0)}, kd = ${fmt(gy.kd, 1)} → pede φ = ${fmt(c.phiRef / RAD, 1)}°</div>
-      <div>Laço interno (ângulo): kp = ${fmt(gp.kp, 0)}, kd = ${fmt(gp.kd, 0)} → M = ${fmt(c.M * 1e6, 1)} µN·m</div>
-      <div>Rotores: esq ${fmt(c.fEsq * 1000, 1)} mN, dir ${fmt(c.fDir * 1000, 1)} mN${c.mixerSaturado ? ' <b class="aviso">(saturado)</b>' : ''}</div>
-      <div class="nota">Clique ou arraste na cena para mover o alvo verde.</div>`;
+      <div>${t('Laço externo (posição):', 'Outer loop (position):')} kp = ${fmt(gy.kp, 0)}, kd = ${fmt(gy.kd, 1)} ${t('→ pede φ =', '→ asks for φ =')} ${fmt(c.phiRef / RAD, 1)}°</div>
+      <div>${t('Laço interno (ângulo):', 'Inner loop (angle):')} kp = ${fmt(gp.kp, 0)}, kd = ${fmt(gp.kd, 0)} → M = ${fmt(c.M * 1e6, 1)} µN·m</div>
+      <div>${t('Rotores: esq', 'Rotors: left')} ${fmt(c.fEsq * 1000, 1)} ${t('mN, dir', 'mN, right')} ${fmt(c.fDir * 1000, 1)} mN${c.mixerSaturado ? t(' <b class="aviso">(saturado)</b>', ' <b class="aviso">(saturated)</b>') : ''}</div>
+      <div class="nota">${t('Clique ou arraste na cena para mover o alvo verde.', 'Click or drag in the scene to move the green target.')}</div>`;
   });
 }

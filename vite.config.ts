@@ -18,6 +18,7 @@ export default defineConfig({
         fase6: 'fase6.html',
         fase6b: 'fase6b.html',
         conceitos: 'conceitos.html',
+        conceitosEn: 'conceitos-en.html',
       },
     },
   },

@@ -9,6 +9,7 @@ import {
   grafico,
   montarInterativo,
   slider,
+  t,
 } from './util';
 
 /**
@@ -56,7 +57,7 @@ export function demoIntegradores(raiz: HTMLElement): void {
     const se = simular(passoEulerSemiImplicito);
     const rk = simular(passoRK4);
     const series: Serie[] = [
-      { x: exatoT, y: exatoX, cor: CORES.claro, rotulo: 'exato', tracejada: true },
+      { x: exatoT, y: exatoX, cor: CORES.claro, rotulo: t('exato', 'exact'), tracejada: true },
     ];
     const seriesE: Serie[] = [];
     if (est.explicito) {
@@ -64,7 +65,7 @@ export function demoIntegradores(raiz: HTMLElement): void {
         x: ex.t,
         y: ex.pos,
         cor: CORES.vermelho,
-        rotulo: 'Euler explícito',
+        rotulo: t('Euler explícito', 'Explicit Euler'),
         tracejada: false,
       });
       seriesE.push({ x: ex.t, y: ex.energia, cor: CORES.vermelho });
@@ -74,7 +75,7 @@ export function demoIntegradores(raiz: HTMLElement): void {
         x: se.t,
         y: se.pos,
         cor: CORES.amarelo,
-        rotulo: 'Euler semi-implícito',
+        rotulo: t('Euler semi-implícito', 'Semi-implicit Euler'),
         tracejada: false,
       });
       seriesE.push({ x: se.t, y: se.energia, cor: CORES.amarelo });
@@ -89,7 +90,7 @@ export function demoIntegradores(raiz: HTMLElement): void {
       xMax: T,
       yMin: -2,
       yMax: 2,
-      rotuloY: 'posição x (m)',
+      rotuloY: t('posição x (m)', 'position x (m)'),
     });
     grafico(tela.ctx, { x: 0, y: h * 0.62, w: tela.largura, h: h * 0.38 }, seriesE, {
       xMin: 0,
@@ -97,21 +98,21 @@ export function demoIntegradores(raiz: HTMLElement): void {
       yMin: 0,
       yMax: 3,
       rotuloX: 't (s)',
-      rotuloY: 'energia (1 = correta)',
+      rotuloY: t('energia (1 = correta)', 'energy (1 = correct)'),
       linhasY: [{ y: 1, cor: CORES.texto }],
     });
     const erro = (s: { pos: number[]; t: number[] }) =>
       Math.abs(s.pos[s.pos.length - 1]! - Math.cos(W * s.t[s.t.length - 1]!));
     saida.innerHTML = `
-      <div>Passos por oscilação: ${fmt(1 / est.dt, 0)}</div>
-      <div>Erro no fim (|x − x<sub>exato</sub>|):</div>
-      <div><span style="color:${CORES.vermelho}">Euler explícito</span> ${fmt(erro(ex), 4)}</div>
-      <div><span style="color:${CORES.amarelo}">Euler semi-implícito</span> ${fmt(erro(se), 4)}</div>
+      <div>${t('Passos por oscilação:', 'Steps per oscillation:')} ${fmt(1 / est.dt, 0)}</div>
+      <div>${t('Erro no fim', 'Final error')} (|x − x<sub>${t('exato', 'exact')}</sub>|):</div>
+      <div><span style="color:${CORES.vermelho}">${t('Euler explícito', 'Explicit Euler')}</span> ${fmt(erro(ex), 4)}</div>
+      <div><span style="color:${CORES.amarelo}">${t('Euler semi-implícito', 'Semi-implicit Euler')}</span> ${fmt(erro(se), 4)}</div>
       <div><span style="color:${CORES.azul}">RK4</span> ${fmt(erro(rk), 6)}</div>`;
   }
 
   slider(controles, {
-    rotulo: 'Passo dt',
+    rotulo: t('Passo dt', 'Step dt'),
     min: 0.002,
     max: 0.2,
     passo: 0.002,
@@ -124,14 +125,19 @@ export function demoIntegradores(raiz: HTMLElement): void {
   }).input.id = 'dt-integradores';
   caixaMarcar(
     controles,
-    'Euler explícito',
+    t('Euler explícito', 'Explicit Euler'),
     est.explicito,
     (v) => ((est.explicito = v), desenhar()),
   );
-  caixaMarcar(controles, 'Euler semi-implícito', est.semi, (v) => ((est.semi = v), desenhar()));
+  caixaMarcar(
+    controles,
+    t('Euler semi-implícito', 'Semi-implicit Euler'),
+    est.semi,
+    (v) => ((est.semi = v), desenhar()),
+  );
   caixaMarcar(controles, 'RK4', est.rk4, (v) => ((est.rk4 = v), desenhar()));
   const s = controles.querySelector<HTMLInputElement>('#dt-integradores')!;
-  botaoQuebrar(controles, 'Passo grande demais', () => {
+  botaoQuebrar(controles, t('Passo grande demais', 'Step too large'), () => {
     s.value = '0.16';
     s.dispatchEvent(new Event('input'));
   });

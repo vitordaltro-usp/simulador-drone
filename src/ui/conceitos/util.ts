@@ -4,6 +4,12 @@
  * Só interface: as contas vêm do núcleo (src/core, src/physics, ...).
  */
 
+/** Idioma da página (conceitos.html em português, conceitos-en.html em inglês). */
+export const EN = document.documentElement.lang.startsWith('en');
+
+/** Texto da interface no idioma da página. */
+export const t = (pt: string, en: string): string => (EN ? en : pt);
+
 export const CORES = {
   fundo: '#11151c',
   grade: '#1f252d',
@@ -26,7 +32,7 @@ export class Tela {
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas 2D indisponível');
+    if (!ctx) throw new Error(t('Canvas 2D indisponível', '2D canvas unavailable'));
     this.ctx = ctx;
     this.ajustar();
     new ResizeObserver(() => {
@@ -189,7 +195,9 @@ export function caixaMarcar(
 }
 
 export const fmt = (v: number, casas = 2): string =>
-  Number.isFinite(v) ? v.toFixed(casas).replace('.', ',').replace('-', '−') : '∞';
+  Number.isFinite(v)
+    ? (EN ? v.toFixed(casas) : v.toFixed(casas).replace('.', ',')).replace('-', '−')
+    : '∞';
 
 // ------------------------------------------------------------------ gráfico
 
@@ -348,7 +356,8 @@ function fmtMarca(v: number): string {
   if (Math.abs(v) < 1e-9) return '0';
   const a = Math.abs(v);
   const casas = a >= 100 ? 0 : a >= 1 ? 1 : 2;
-  return Number(v.toFixed(casas)).toString().replace('.', ',').replace('-', '−');
+  const txt = Number(v.toFixed(casas)).toString();
+  return (EN ? txt : txt.replace('.', ',')).replace('-', '−');
 }
 
 /** Executa `quadro(dt)` a cada frame enquanto o elemento estiver visível na tela. */

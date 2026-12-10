@@ -12,6 +12,7 @@ import {
   grafico,
   montarInterativo,
   slider,
+  t,
 } from './util';
 
 /**
@@ -83,21 +84,33 @@ export function demoPassoFixo(raiz: HTMLElement): void {
       tela.ctx,
       { x: 0, y: 0, w: tela.largura, h: tela.altura },
       [
-        { x: tRef, y: yRef, cor: CORES.verde, rotulo: 'pedido', tracejada: true },
-        { x: v.ts, y: v.phis, cor: CORES.vermelho, rotulo: 'passo = quadro da tela' },
-        { x: f.ts, y: f.phis, cor: CORES.azul, rotulo: 'passo fixo de 2 ms' },
+        { x: tRef, y: yRef, cor: CORES.verde, rotulo: t('pedido', 'commanded'), tracejada: true },
+        {
+          x: v.ts,
+          y: v.phis,
+          cor: CORES.vermelho,
+          rotulo: t('passo = quadro da tela', 'step = screen frame'),
+        },
+        { x: f.ts, y: f.phis, cor: CORES.azul, rotulo: t('passo fixo de 2 ms', 'fixed 2 ms step') },
       ],
-      { xMin: 0, xMax: T, yMin: -10, yMax: 45, rotuloX: 't (s)', rotuloY: 'ângulo φ (°)' },
+      {
+        xMin: 0,
+        xMax: T,
+        yMin: -10,
+        yMax: 45,
+        rotuloX: 't (s)',
+        rotuloY: t('ângulo φ (°)', 'angle φ (°)'),
+      },
     );
     const explodiu = v.phis.some((p) => Math.abs(p) > 60) || v.ts[v.ts.length - 1]! < T;
     saida.innerHTML = `
-      <div>Tela a ${fmt(est.fps, 0)} quadros/s: um passo de ~${fmt(1000 / est.fps, 1)} ms por quadro.</div>
-      <div>Passo variável: <b class="${explodiu ? 'aviso' : ''}">${explodiu ? 'instável, a simulação explodiu' : 'funcionou, mas depende da tela'}</b></div>
-      <div>Passo fixo: ${fmt(Math.round(1 / est.fps / 0.002), 0)} passos de 2 ms por quadro, sempre a mesma resposta.${est.travada ? ' No quadro travado, o acumulador só aceita 0,1 s: a simulação fica um pouco para trás, mas não quebra.' : ''}</div>`;
+      <div>${t('Tela a', 'Screen at')} ${fmt(est.fps, 0)} ${t('quadros/s: um passo de', 'frames/s: one step of')} ~${fmt(1000 / est.fps, 1)} ${t('ms por quadro.', 'ms per frame.')}</div>
+      <div>${t('Passo variável:', 'Variable step:')} <b class="${explodiu ? 'aviso' : ''}">${explodiu ? t('instável, a simulação explodiu', 'unstable, the simulation blew up') : t('funcionou, mas depende da tela', 'it worked, but depends on the screen')}</b></div>
+      <div>${t('Passo fixo:', 'Fixed step:')} ${fmt(Math.round(1 / est.fps / 0.002), 0)} ${t('passos de 2 ms por quadro, sempre a mesma resposta.', '2 ms steps per frame, always the same response.')}${est.travada ? t(' No quadro travado, o acumulador só aceita 0,1 s: a simulação fica um pouco para trás, mas não quebra.', ' On the stuck frame, the accumulator only accepts 0.1 s: the simulation falls slightly behind, but does not break.') : ''}</div>`;
   }
 
   const sFps = slider(controles, {
-    rotulo: 'Quadros por segundo da tela',
+    rotulo: t('Quadros por segundo da tela', 'Screen frames per second'),
     min: 10,
     max: 144,
     passo: 1,
@@ -106,7 +119,7 @@ export function demoPassoFixo(raiz: HTMLElement): void {
     aoMudar: (v) => ((est.fps = v), desenhar()),
   });
   slider(controles, {
-    rotulo: 'Oscilação do tempo de quadro',
+    rotulo: t('Oscilação do tempo de quadro', 'Frame time jitter'),
     min: 0,
     max: 0.8,
     passo: 0.05,
@@ -116,7 +129,7 @@ export function demoPassoFixo(raiz: HTMLElement): void {
   });
   const cTrava = caixaMarcar(
     controles,
-    'Um quadro travado de 0,5 s (no meio da manobra)',
+    t('Um quadro travado de 0,5 s (no meio da manobra)', 'One 0.5 s stuck frame (mid-maneuver)'),
     est.travada,
     (v) => {
       est.travada = v;
@@ -125,14 +138,14 @@ export function demoPassoFixo(raiz: HTMLElement): void {
   );
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Outra sequência de quadros', () => {
+  botao(botoes, t('Outra sequência de quadros', 'Another frame sequence'), () => {
     est.seed++;
     desenhar();
   });
-  botaoQuebrar(botoes, 'Computador lento (20 qps)', () => {
+  botaoQuebrar(botoes, t('Computador lento (20 qps)', 'Slow computer (20 fps)'), () => {
     sFps.valor = 20;
   });
-  botaoQuebrar(botoes, 'Aba em segundo plano', () => {
+  botaoQuebrar(botoes, t('Aba em segundo plano', 'Background tab'), () => {
     sFps.valor = 60;
     cTrava.checked = true;
     est.travada = true;

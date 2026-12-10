@@ -11,6 +11,7 @@ import {
   fmt,
   montarInterativo,
   slider,
+  t,
 } from './util';
 
 /**
@@ -26,9 +27,10 @@ export function demoRastreador(raiz: HTMLElement): void {
   const rng = criarRng(5);
   const gauss = () =>
     Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-12))) * Math.cos(2 * Math.PI * rng());
-  const verdade = (t: number): Vec3 => vec3(3.2 * Math.sin(0.45 * t), 1.8 * Math.sin(0.9 * t), 0);
+  const verdade = (tt: number): Vec3 =>
+    vec3(3.2 * Math.sin(0.45 * tt), 1.8 * Math.sin(0.9 * tt), 0);
 
-  let t = 0;
+  let tSim = 0;
   let proxLeitura = 0;
   const medidas: Vec3[] = [];
   const estimativas: Vec3[] = [];
@@ -77,8 +79,8 @@ export function demoRastreador(raiz: HTMLElement): void {
     ctx.stroke();
     const o = rastreador.lista[0];
     if (o) {
-      const agora = preverPosicao(o, t);
-      const futuro = preverPosicao(o, t + est.horizonte);
+      const agora = preverPosicao(o, tSim);
+      const futuro = preverPosicao(o, tSim + est.horizonte);
       ctx.strokeStyle = CORES.amarelo;
       ctx.setLineDash([5, 4]);
       ctx.beginPath();
@@ -91,34 +93,37 @@ export function demoRastreador(raiz: HTMLElement): void {
       ctx.stroke();
       ctx.strokeStyle = CORES.verde;
       ctx.beginPath();
-      ctx.arc(...P(verdade(t + est.horizonte)), 6, 0, 2 * Math.PI);
+      ctx.arc(...P(verdade(tSim + est.horizonte)), 6, 0, 2 * Math.PI);
       ctx.stroke();
     }
     ctx.fillStyle = CORES.claro;
     ctx.beginPath();
-    ctx.arc(...P(verdade(t)), 5, 0, 2 * Math.PI);
+    ctx.arc(...P(verdade(tSim)), 5, 0, 2 * Math.PI);
     ctx.fill();
     ctx.font = '12px system-ui, sans-serif';
     ctx.textAlign = 'left';
     const leg: [string, string][] = [
-      [CORES.claro, 'pássaro (verdade)'],
-      [CORES.roxo, 'medidas com ruído'],
-      [CORES.azul, 'estimativa do filtro'],
-      [CORES.amarelo, `previsão daqui a ${fmt(est.horizonte, 1)} s`],
-      [CORES.verde, `onde ele estará de fato`],
+      [CORES.claro, t('pássaro (verdade)', 'bird (truth)')],
+      [CORES.roxo, t('medidas com ruído', 'noisy measurements')],
+      [CORES.azul, t('estimativa do filtro', 'filter estimate')],
+      [
+        CORES.amarelo,
+        `${t('previsão daqui a', 'prediction')} ${fmt(est.horizonte, 1)} s${t('', ' ahead')}`,
+      ],
+      [CORES.verde, t('onde ele estará de fato', 'where it will actually be')],
     ];
     leg.forEach(([cor, txt], k) => {
       ctx.fillStyle = cor;
       ctx.fillText(txt, 10, 16 + k * 15);
     });
     saida.innerHTML = `
-      <div>Velocidade estimada: ${o ? fmt(Math.hypot(o.vel_W.x, o.vel_W.y), 2) : '…'} m/s</div>
-      <div>Erro médio da previsão a ${fmt(est.horizonte, 1)} s: <b>${nErros ? fmt(erroMedio * 100, 0) + ' cm' : '…'}</b></div>
-      <div class="nota">O erro só conta depois que o tempo da previsão passa e dá para comparar com a verdade.</div>`;
+      <div>${t('Velocidade estimada:', 'Estimated speed:')} ${o ? fmt(Math.hypot(o.vel_W.x, o.vel_W.y), 2) : '…'} m/s</div>
+      <div>${t('Erro médio da previsão a', 'Mean prediction error at')} ${fmt(est.horizonte, 1)} s: <b>${nErros ? fmt(erroMedio * 100, 0) + ' cm' : '…'}</b></div>
+      <div class="nota">${t('O erro só conta depois que o tempo da previsão passa e dá para comparar com a verdade.', 'The error only counts once the prediction time has passed and it can be compared with the truth.')}</div>`;
   }
 
   const sAlfa = slider(controles, {
-    rotulo: 'α (quanto confia na medida)',
+    rotulo: t('α (quanto confia na medida)', 'α (how much it trusts the measurement)'),
     min: 0.05,
     max: 1,
     passo: 0.05,
@@ -127,7 +132,7 @@ export function demoRastreador(raiz: HTMLElement): void {
     aoMudar: (v) => ((est.alfa = v), reiniciar()),
   });
   const sBeta = slider(controles, {
-    rotulo: 'β (quão rápido corrige a velocidade)',
+    rotulo: t('β (quão rápido corrige a velocidade)', 'β (how fast it corrects the velocity)'),
     min: 0,
     max: 1,
     passo: 0.02,
@@ -136,7 +141,7 @@ export function demoRastreador(raiz: HTMLElement): void {
     aoMudar: (v) => ((est.beta = v), reiniciar()),
   });
   const sRuido = slider(controles, {
-    rotulo: 'Ruído do sensor (σ)',
+    rotulo: t('Ruído do sensor (σ)', 'Sensor noise (σ)'),
     min: 0,
     max: 0.3,
     passo: 0.01,
@@ -145,7 +150,7 @@ export function demoRastreador(raiz: HTMLElement): void {
     aoMudar: (v) => ((est.ruido = v), reiniciar()),
   });
   slider(controles, {
-    rotulo: 'Horizonte da previsão',
+    rotulo: t('Horizonte da previsão', 'Prediction horizon'),
     min: 0.1,
     max: 1.5,
     passo: 0.1,
@@ -155,24 +160,24 @@ export function demoRastreador(raiz: HTMLElement): void {
   });
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Padrão do projeto', () => {
+  botao(botoes, t('Padrão do projeto', 'Project default'), () => {
     sAlfa.valor = 0.7;
     sBeta.valor = 0.4;
     sRuido.valor = 0.05;
   });
-  botaoQuebrar(botoes, 'Só a última medida', () => {
+  botaoQuebrar(botoes, t('Só a última medida', 'Last measurement only'), () => {
     sAlfa.valor = 1;
     sBeta.valor = 1;
     sRuido.valor = 0.1;
   });
-  botaoQuebrar(botoes, 'Velocidade preguiçosa', () => {
+  botaoQuebrar(botoes, t('Velocidade preguiçosa', 'Lazy velocity'), () => {
     sAlfa.valor = 0.3;
     sBeta.valor = 0.02;
   });
 
   animarQuandoVisivel(raiz, (dt) => {
-    t += dt;
-    while (t >= proxLeitura) {
+    tSim += dt;
+    while (tSim >= proxLeitura) {
       const v = verdade(proxLeitura);
       const m = vec3(v.x + est.ruido * gauss(), v.y + est.ruido * gauss(), 0);
       rastreador.atualizar([{ id: 1, tipo: 'passaro', pos_W: m, tempo: proxLeitura }], proxLeitura);
@@ -187,7 +192,7 @@ export function demoRastreador(raiz: HTMLElement): void {
       }
       proxLeitura += 0.05; // 20 Hz
     }
-    while (previsoes.length && previsoes[0]!.alvo <= t) {
+    while (previsoes.length && previsoes[0]!.alvo <= tSim) {
       const pr = previsoes.shift()!;
       const v = verdade(pr.alvo);
       const e = Math.hypot(pr.p.x - v.x, pr.p.y - v.y);

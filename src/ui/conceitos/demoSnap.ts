@@ -16,6 +16,7 @@ import {
   montarInterativo,
   seletor,
   slider,
+  t,
 } from './util';
 
 /**
@@ -68,7 +69,7 @@ export function demoSnap(raiz: HTMLElement): void {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    const t: number[] = [];
+    const ts: number[] = [];
     const v: number[] = [];
     const a: number[] = [];
     let custo = NaN;
@@ -89,7 +90,7 @@ export function demoSnap(raiz: HTMLElement): void {
         const am = traj.amostrar(tk);
         if (k) ctx.lineTo(...P(am.pos_W));
         else ctx.moveTo(...P(am.pos_W));
-        t.push(tk);
+        ts.push(tk);
         v.push(norma(am.vel_W));
         a.push(norma(am.acel_W));
       }
@@ -108,7 +109,7 @@ export function demoSnap(raiz: HTMLElement): void {
         for (let k = 0; k <= 50; k++) {
           const tk = (k / 50) * T;
           const vel = tk < ta ? A_MAX * tk : tk > T - ta ? A_MAX * (T - tk) : V_MAX;
-          t.push(t0 + tk * f);
+          ts.push(t0 + tk * f);
           v.push(vel / f);
           a.push((tk < ta || tk > T - ta ? A_MAX : 0) / (f * f));
         }
@@ -127,42 +128,42 @@ export function demoSnap(raiz: HTMLElement): void {
     grafico(
       ctx,
       { x: 0, y: hMapa(), w: tela.largura / 2, h: resto },
-      [{ x: t, y: v, cor: CORES.azul, rotulo: '|v|' }],
+      [{ x: ts, y: v, cor: CORES.azul, rotulo: '|v|' }],
       {
         xMin: 0,
         xMax: duracao,
         yMin: 0,
         rotuloX: 't (s)',
-        rotuloY: 'velocidade (m/s)',
+        rotuloY: t('velocidade (m/s)', 'speed (m/s)'),
         linhasY: [{ y: V_MAX, cor: CORES.vermelho }],
       },
     );
     grafico(
       ctx,
       { x: tela.largura / 2, y: hMapa(), w: tela.largura / 2, h: resto },
-      [{ x: t, y: a, cor: CORES.amarelo, rotulo: '|a|' }],
+      [{ x: ts, y: a, cor: CORES.amarelo, rotulo: '|a|' }],
       {
         xMin: 0,
         xMax: duracao,
         yMin: 0,
         rotuloX: 't (s)',
-        rotuloY: 'aceleração (m/s²)',
+        rotuloY: t('aceleração (m/s²)', 'acceleration (m/s²)'),
         linhasY: [{ y: A_MAX, cor: CORES.vermelho }],
       },
     );
     const vPico = Math.max(...v);
     const aPico = Math.max(...a);
     const nomes = {
-      0: 'Retas, parando em cada ponto',
-      3: 'Minimum jerk (grau 5)',
-      4: 'Minimum snap (grau 7)',
+      0: t('Retas, parando em cada ponto', 'Straight lines, stopping at each point'),
+      3: t('Minimum jerk (grau 5)', 'Minimum jerk (degree 5)'),
+      4: t('Minimum snap (grau 7)', 'Minimum snap (degree 7)'),
     };
     saida.innerHTML = `
-      <div><b>${nomes[est.ordem]}</b> · duração ${fmt(duracao, 2)} s</div>
-      <div>Pico de velocidade: <b class="${vPico > V_MAX * 1.001 ? 'aviso' : ''}">${fmt(vPico, 2)} m/s</b> (limite ${V_MAX})</div>
-      <div>Pico de aceleração: <b class="${aPico > A_MAX * 1.001 ? 'aviso' : ''}">${fmt(aPico, 2)} m/s²</b> (limite ${A_MAX})</div>
-      ${Number.isFinite(custo) ? `<div>Custo (∫ |derivada ${est.ordem === 4 ? '4ª' : '3ª'}|² dt): ${custo.toExponential(2).replace('.', ',')}</div>` : '<div>Nas quinas a velocidade vai a zero: é preciso parar para virar.</div>'}
-      <div class="nota">Arraste os pontos. Clique duplo num espaço vazio adiciona um ponto; clique duplo num ponto o remove.</div>`;
+      <div><b>${nomes[est.ordem]}</b> ${t('· duração', '· duration')} ${fmt(duracao, 2)} s</div>
+      <div>${t('Pico de velocidade:', 'Peak speed:')} <b class="${vPico > V_MAX * 1.001 ? 'aviso' : ''}">${fmt(vPico, 2)} m/s</b> (${t('limite', 'limit')} ${V_MAX})</div>
+      <div>${t('Pico de aceleração:', 'Peak acceleration:')} <b class="${aPico > A_MAX * 1.001 ? 'aviso' : ''}">${fmt(aPico, 2)} m/s²</b> (${t('limite', 'limit')} ${A_MAX})</div>
+      ${Number.isFinite(custo) ? `<div>${t('Custo', 'Cost')} (∫ |${est.ordem === 4 ? t('derivada 4ª', '4th derivative') : t('derivada 3ª', '3rd derivative')}|² dt): ${t(custo.toExponential(2).replace('.', ','), custo.toExponential(2))}</div>` : t('<div>Nas quinas a velocidade vai a zero: é preciso parar para virar.</div>', '<div>At the corners the speed goes to zero: it has to stop to turn.</div>')}
+      <div class="nota">${t('Arraste os pontos. Clique duplo num espaço vazio adiciona um ponto; clique duplo num ponto o remove.', 'Drag the points. Double-click an empty spot to add a point; double-click a point to remove it.')}</div>`;
   }
 
   let arrastando = -1;
@@ -232,11 +233,11 @@ export function demoSnap(raiz: HTMLElement): void {
 
   const sel = seletor(
     controles,
-    'Trajetória',
+    t('Trajetória', 'Trajectory'),
     [
-      ['4', 'Minimum snap (projeto)'],
+      ['4', t('Minimum snap (projeto)', 'Minimum snap (project)')],
       ['3', 'Minimum jerk'],
-      ['0', 'Retas parando nos pontos'],
+      ['0', t('Retas parando nos pontos', 'Straight lines, stopping at points')],
     ] as const,
     '4',
     (v) => {
@@ -245,7 +246,7 @@ export function demoSnap(raiz: HTMLElement): void {
     },
   );
   const sFator = slider(controles, {
-    rotulo: 'Escala do tempo',
+    rotulo: t('Escala do tempo', 'Time scale'),
     min: 0.3,
     max: 2,
     passo: 0.05,
@@ -258,16 +259,16 @@ export function demoSnap(raiz: HTMLElement): void {
   });
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Pontos iniciais', () => {
+  botao(botoes, t('Pontos iniciais', 'Initial points'), () => {
     pontos = [vec3(1, 1, 0), vec3(3.5, 4, 0), vec3(6, 1.2, 0), vec3(9, 3.8, 0)];
     sFator.valor = 1;
   });
-  botaoQuebrar(botoes, 'Pouco tempo', () => {
+  botaoQuebrar(botoes, t('Pouco tempo', 'Too little time'), () => {
     sel.value = '4';
     est.ordem = 4;
     sFator.valor = 0.45;
   });
-  botaoQuebrar(botoes, 'Zigue-zague apertado', () => {
+  botaoQuebrar(botoes, t('Zigue-zague apertado', 'Tight zigzag'), () => {
     pontos = [
       vec3(1, 1, 0),
       vec3(2.2, 4, 0),

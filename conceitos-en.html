@@ -1,0 +1,2474 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Inside the simulator · Drone Simulator</title>
+    <meta
+      name="description"
+      content="The concepts behind the autonomous drone simulator, explained from the basics with interactive demos."
+    />
+    <link rel="alternate" hreflang="pt-BR" href="./conceitos.html" />
+  </head>
+  <body class="conceitos">
+    <div class="pagina">
+      <nav id="indice" aria-label="Contents">
+        <a class="titulo" href="#topo">Inside the simulator</a>
+        <div class="idioma" aria-label="Language">
+          <a class="trocar-idioma" href="./conceitos.html" hreflang="pt-BR" lang="pt-BR"
+            >Português</a
+          >
+          <span aria-current="true">English</span>
+        </div>
+        <ol>
+          <li><a href="#voo">The flight we will follow</a></li>
+          <li><a href="#mapa">Prerequisite map</a></li>
+          <li>
+            <a href="#matematica">1. Math</a>
+            <ol>
+              <li><a href="#referenciais">Vectors and frames</a></li>
+              <li><a href="#rotacoes">Rotations and Euler</a></li>
+              <li><a href="#quaternios">Quaternions</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#fisica">2. Physics</a>
+            <ol>
+              <li><a href="#como-voa">How a drone flies</a></li>
+              <li><a href="#mixer">Four motors, four commands</a></li>
+              <li><a href="#newton-euler">Newton–Euler</a></li>
+              <li><a href="#integracao">Numerical integration</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#controle">3. Control</a>
+            <ol>
+              <li><a href="#realimentacao">Feedback</a></li>
+              <li><a href="#pid">PID</a></li>
+              <li><a href="#cascata">Cascade control</a></li>
+              <li><a href="#controle-3d">In 3D</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#mundo">4. World</a>
+            <ol>
+              <li><a href="#voxels">The world in cubes</a></li>
+              <li><a href="#raycasting">Raycasting</a></li>
+              <li><a href="#colisao">Collision and moving obstacles</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#percepcao">5. Perception</a>
+            <ol>
+              <li><a href="#lidar">LIDAR</a></li>
+              <li><a href="#log-odds">Occupancy map</a></li>
+              <li><a href="#rastreador">α-β filter</a></li>
+              <li><a href="#bussola">Compass</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#planejamento">6. Planning</a>
+            <ol>
+              <li><a href="#problema">The problem</a></li>
+              <li><a href="#busca">Graph search and A*</a></li>
+              <li><a href="#rrt">RRT and RRT*</a></li>
+              <li><a href="#trajetoria">Minimum snap</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#simulacao">7. Simulation</a>
+            <ol>
+              <li><a href="#laco">The loop</a></li>
+              <li><a href="#passo-fixo">Fixed step</a></li>
+              <li><a href="#determinismo">Determinism</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#render">8. Rendering and interface</a>
+            <ol>
+              <li><a href="#threejs">Three.js</a></li>
+              <li><a href="#y-para-cima">ENU → y up</a></li>
+              <li><a href="#ferramentas">Tools</a></li>
+            </ol>
+          </li>
+          <li><a href="#glossario">Glossary</a></li>
+          <li><a href="#referencias">References</a></li>
+          <li><a href="./index.html">← Back to the phases</a></li>
+        </ol>
+      </nav>
+
+      <main id="topo">
+        <div class="idioma idioma-topo" aria-label="Language">
+          <a class="trocar-idioma" href="./conceitos.html" hreflang="pt-BR" lang="pt-BR"
+            >Português</a
+          >
+          <span aria-current="true">English</span>
+        </div>
+        <h1>Inside the simulator</h1>
+        <p class="subtitulo">
+          How an autonomous drone stays in the air, sees what is around it and decides where to go.
+          Each idea starts from the basics and comes with interactive demos that run the same code
+          as the simulator.
+        </p>
+
+        <div class="caixa">
+          <p style="margin-top: 0">
+            <b>How to read this.</b> Each topic has three levels. The <b>intuition</b> is always
+            open: an idea in a few sentences and, when it helps, an interactive demo. Then come
+            <b>the math</b> and <b>the code</b>, collapsed: open them only if you want to go deeper.
+            The code links to the real file in the repository.
+          </p>
+          <p>
+            The <b>red 💥 buttons</b> show the classic mistake of each topic (the integrator that
+            blows up, the gain that oscillates, the planner that gets lost). Getting it wrong on
+            purpose teaches a lot.
+          </p>
+          <p style="margin-bottom: 0">
+            The details of each phase live in the documents in
+            <a href="https://github.com/vitordaltro-usp/simulador-drone/tree/main/docs"
+              ><code>docs/</code></a
+            >
+            and in the decision records (<a
+              href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/decisoes.md"
+              >ADRs</a
+            >), which are in Portuguese; this page explains the ideas and points to them. The
+            interactive demos and the source code also use Portuguese names for functions and
+            variables (<code>empuxo</code> is thrust, <code>quaternio</code> is quaternion), and the
+            <a href="#glossario">glossary</a> lists the most common ones.
+          </p>
+        </div>
+
+        <section id="voo">
+          <h2>The flight we will follow</h2>
+          <p>
+            Picture the flight from <a href="./fase6.html">Phase 6</a>: the drone takes off in a
+            place it has never seen, with a goal 20 meters away, and has to get there without
+            crashing. At every instant, seven things happen in sequence, and each section of this
+            page is a stop along that flight.
+          </p>
+          <div class="diagrama" aria-label="Flight pipeline">
+            <svg viewBox="0 0 1000 200" width="1000" role="img">
+              <defs>
+                <marker
+                  id="seta"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto"
+                >
+                  <path d="M0,0 L10,5 L0,10 z" fill="#5b6470" />
+                </marker>
+              </defs>
+              <style>
+                .b {
+                  fill: #151b23;
+                  stroke: #262d36;
+                  stroke-width: 1.5;
+                  rx: 10;
+                }
+                .t {
+                  fill: #e6e8eb;
+                  font:
+                    600 14px system-ui,
+                    sans-serif;
+                  text-anchor: middle;
+                }
+                .s {
+                  fill: #9ba1a6;
+                  font:
+                    12px system-ui,
+                    sans-serif;
+                  text-anchor: middle;
+                }
+                .l {
+                  stroke: #5b6470;
+                  stroke-width: 1.5;
+                  marker-end: url(#seta);
+                  fill: none;
+                }
+                .fut {
+                  opacity: 0.55;
+                }
+              </style>
+              <a href="#lidar">
+                <rect class="b" x="10" y="30" width="120" height="70" />
+                <text class="t" x="70" y="58">Perception</text>
+                <text class="s" x="70" y="78">LIDAR sees walls</text>
+              </a>
+              <a href="#voxels">
+                <rect class="b" x="150" y="30" width="120" height="70" />
+                <text class="t" x="210" y="58">World</text>
+                <text class="s" x="210" y="78">becomes a voxel map</text>
+              </a>
+              <a href="#busca">
+                <rect class="b" x="290" y="30" width="120" height="70" />
+                <text class="t" x="350" y="58">Planning</text>
+                <text class="s" x="350" y="78">A* finds the path</text>
+              </a>
+              <a href="#trajetoria">
+                <rect class="b" x="430" y="30" width="120" height="70" />
+                <text class="t" x="490" y="58">Trajectory</text>
+                <text class="s" x="490" y="78">minimum snap smooths it</text>
+              </a>
+              <a href="#cascata">
+                <rect class="b" x="570" y="30" width="120" height="70" />
+                <text class="t" x="630" y="58">Control</text>
+                <text class="s" x="630" y="78">cascade + mixer</text>
+              </a>
+              <a href="#como-voa">
+                <rect class="b" x="710" y="30" width="120" height="70" />
+                <text class="t" x="770" y="58">Physics</text>
+                <text class="s" x="770" y="78">motors, Newton, RK4</text>
+              </a>
+              <a href="#threejs">
+                <rect class="b" x="850" y="30" width="140" height="70" />
+                <text class="t" x="920" y="58">Render and UI</text>
+                <text class="s" x="920" y="78">Three.js draws it</text>
+              </a>
+              <path class="l" d="M130,65 H148" />
+              <path class="l" d="M270,65 H288" />
+              <path class="l" d="M410,65 H428" />
+              <path class="l" d="M550,65 H568" />
+              <path class="l" d="M690,65 H708" />
+              <path class="l" d="M830,65 H848" />
+              <path class="l" d="M770,100 V150 H70 V102" />
+              <text class="s" x="420" y="168">
+                the drone has moved: the LIDAR looks from a new spot and everything repeats (the
+                simulator runs the physics 500 times per second)
+              </text>
+            </svg>
+          </div>
+          <p>
+            Reading from left to right: the <b>LIDAR</b> fires rays and measures how far away they
+            hit something; that becomes a <b>map</b> of small cubes (voxels) that are free or
+            occupied; <b>A*</b> searches that map for the shortest path to the goal;
+            <b>minimum snap</b> turns A*'s jagged line into a smooth curve the drone can follow
+            quickly; <b>control</b> compares where the drone is with where it should be and decides
+            how fast to spin each motor; <b>physics</b> computes how the drone moves with those
+            motors; and <b>rendering</b> draws everything on screen.
+          </p>
+          <p>
+            The page does not follow the order of the flight, but the order in which the ideas
+            depend on each other: first the math that everything else uses; then physics and control
+            (how the drone stays in the air); the world and perception (what exists and what the
+            drone sees); planning (where to go); and finally simulation and rendering, which tie
+            everything together and put it on screen.
+          </p>
+        </section>
+
+        <section id="mapa">
+          <h2>Prerequisite map</h2>
+          <p>Who depends on whom. If a topic seems hard, look at the arrows pointing into it.</p>
+          <div class="diagrama">
+            <svg viewBox="0 0 930 370" width="930" role="img" aria-label="Prerequisite map">
+              <style>
+                .n rect {
+                  fill: #151b23;
+                  stroke: #262d36;
+                  stroke-width: 1.5;
+                }
+                .n text {
+                  fill: #e6e8eb;
+                  font:
+                    13px system-ui,
+                    sans-serif;
+                  text-anchor: middle;
+                }
+                .n:hover rect {
+                  stroke: #00a2c7;
+                }
+                .a {
+                  stroke: #3a4450;
+                  stroke-width: 1.5;
+                  fill: none;
+                  marker-end: url(#seta2);
+                }
+                .col {
+                  fill: #5b6470;
+                  font:
+                    11px system-ui,
+                    sans-serif;
+                  text-anchor: middle;
+                  text-transform: uppercase;
+                  letter-spacing: 0.06em;
+                }
+              </style>
+              <defs>
+                <marker
+                  id="seta2"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto"
+                >
+                  <path d="M0,0 L10,5 L0,10 z" fill="#3a4450" />
+                </marker>
+              </defs>
+              <text class="col" x="95" y="10">math</text>
+              <text class="col" x="280" y="10">physics</text>
+              <text class="col" x="465" y="10">control</text>
+              <text class="col" x="650" y="10">world and perception</text>
+              <text class="col" x="835" y="10">planning</text>
+              <path class="a" d="M95,54 L95,95" />
+              <path class="a" d="M95,129 L95,170" />
+              <path class="a" d="M170,37 L205,37" />
+              <path class="a" d="M280,54 L280,95" />
+              <path class="a" d="M170,187 L205,187" />
+              <path class="a" d="M280,204 L280,245" />
+              <path class="a" d="M280,279 L280,320" />
+              <path class="a" d="M355,127 L390,134" />
+              <path class="a" d="M355,172 L390,164" />
+              <path class="a" d="M465,91 L465,132" />
+              <path class="a" d="M465,166 L465,207" />
+              <path class="a" d="M170,194 L390,216" />
+              <path class="a" d="M650,54 L650,95" />
+              <path class="a" d="M650,129 L650,170" />
+              <path class="a" d="M650,204 L650,245" />
+              <path class="a" d="M671,245 L814,129" />
+              <path class="a" d="M692,54 L793,95" />
+              <path class="a" d="M835,95 L835,54" />
+              <path class="a" d="M835,129 L835,207" />
+              <path class="a" d="M95,204 L95,320" />
+              <a class="n" href="#referenciais">
+                <rect x="20" y="20" width="150" height="34" rx="8" />
+                <text x="95" y="42">Vectors, ENU/FLU</text>
+              </a>
+              <a class="n" href="#rotacoes">
+                <rect x="20" y="95" width="150" height="34" rx="8" />
+                <text x="95" y="117">Rotations, Euler</text>
+              </a>
+              <a class="n" href="#quaternios">
+                <rect x="20" y="170" width="150" height="34" rx="8" />
+                <text x="95" y="192">Quaternions</text>
+              </a>
+              <a class="n" href="#threejs">
+                <rect x="20" y="320" width="150" height="34" rx="8" />
+                <text x="95" y="342">Three.js, y up</text>
+              </a>
+              <a class="n" href="#como-voa">
+                <rect x="205" y="20" width="150" height="34" rx="8" />
+                <text x="280" y="42">Thrust and torque</text>
+              </a>
+              <a class="n" href="#mixer">
+                <rect x="205" y="95" width="150" height="34" rx="8" />
+                <text x="280" y="117">Quad X mixer</text>
+              </a>
+              <a class="n" href="#newton-euler">
+                <rect x="205" y="170" width="150" height="34" rx="8" />
+                <text x="280" y="192">Newton–Euler</text>
+              </a>
+              <a class="n" href="#integracao">
+                <rect x="205" y="245" width="150" height="34" rx="8" />
+                <text x="280" y="267">Euler and RK4</text>
+              </a>
+              <a class="n" href="#passo-fixo">
+                <rect x="205" y="320" width="150" height="34" rx="8" />
+                <text x="280" y="342">Fixed step, seed</text>
+              </a>
+              <a class="n" href="#pid">
+                <rect x="390" y="57" width="150" height="34" rx="8" />
+                <text x="465" y="79">PID</text>
+              </a>
+              <a class="n" href="#cascata">
+                <rect x="390" y="132" width="150" height="34" rx="8" />
+                <text x="465" y="154">Cascade</text>
+              </a>
+              <a class="n" href="#controle-3d">
+                <rect x="390" y="207" width="150" height="34" rx="8" />
+                <text x="465" y="229">3D attitude</text>
+              </a>
+              <a class="n" href="#voxels">
+                <rect x="575" y="20" width="150" height="34" rx="8" />
+                <text x="650" y="42">Voxels</text>
+              </a>
+              <a class="n" href="#raycasting">
+                <rect x="575" y="95" width="150" height="34" rx="8" />
+                <text x="650" y="117">Raycasting</text>
+              </a>
+              <a class="n" href="#lidar">
+                <rect x="575" y="170" width="150" height="34" rx="8" />
+                <text x="650" y="192">LIDAR</text>
+              </a>
+              <a class="n" href="#log-odds">
+                <rect x="575" y="245" width="150" height="34" rx="8" />
+                <text x="650" y="267">Occupancy map</text>
+              </a>
+              <a class="n" href="#rastreador">
+                <rect x="575" y="320" width="150" height="34" rx="8" />
+                <text x="650" y="342">α-β filter</text>
+              </a>
+              <a class="n" href="#busca">
+                <rect x="760" y="95" width="150" height="34" rx="8" />
+                <text x="835" y="117">Graphs and A*</text>
+              </a>
+              <a class="n" href="#rrt">
+                <rect x="760" y="20" width="150" height="34" rx="8" />
+                <text x="835" y="42">RRT and RRT*</text>
+              </a>
+              <a class="n" href="#trajetoria">
+                <rect x="760" y="207" width="150" height="34" rx="8" />
+                <text x="835" y="229">Minimum snap</text>
+              </a>
+            </svg>
+          </div>
+          <p class="legenda-fig">
+            Click a box to jump to its section. RRT comes after A* only to compare the two families
+            of planners.
+          </p>
+        </section>
+
+        <!-- ================================================================ MATH -->
+        <section id="matematica">
+          <h2><span class="secao-num">1</span>Math</h2>
+          <p>
+            A drone is a box that moves and rotates in space. To describe that we need three tools:
+            vectors (for position, velocity, force), reference frames (to say "relative to what")
+            and rotations (to say which way the drone is facing). The last one is the trickiest, and
+            it is where quaternions come in.
+          </p>
+        </section>
+
+        <section id="referenciais">
+          <h3>Vectors and reference frames</h3>
+          <div class="intuicao">
+            A vector is an arrow: it has a length and a direction. "3 m east and 2 m up" is a
+            vector. But "forward" only makes sense if I say <i>whose forward</i>. That is why every
+            vector in the simulator has a <b>reference frame</b>: the <b>world</b> frame, fixed to
+            the ground, or the <b>body</b> frame, attached to the drone and rotating with it.
+          </div>
+          <p>The project uses two conventions, defined in Phase 0 and never changed:</p>
+          <table>
+            <tr>
+              <th>Frame</th>
+              <th>x</th>
+              <th>y</th>
+              <th>z</th>
+              <th>Suffix in the code</th>
+            </tr>
+            <tr>
+              <td><a class="termo" href="#g-enu">ENU</a> (world)</td>
+              <td>east</td>
+              <td>north</td>
+              <td>up</td>
+              <td><code>_W</code></td>
+            </tr>
+            <tr>
+              <td><a class="termo" href="#g-flu">FLU</a> (body)</td>
+              <td>front</td>
+              <td>left</td>
+              <td>up</td>
+              <td><code>_B</code></td>
+            </tr>
+          </table>
+          <p>
+            Both are <b>right-handed</b>: point your right index finger along x and your middle
+            finger along y; your thumb points along z. The same hand defines the positive sense of a
+            rotation: with the thumb along the axis, the curled fingers show the positive turn (the
+            <b>right-hand rule</b>). That is why, in FLU, a positive turn about z swings the nose to
+            the left.
+          </p>
+          <p>
+            Why the suffix matters: gravity is <code>(0, 0, −9.81)</code> in the world, but in the
+            body frame of a tilted drone it points "partly backward". Adding a
+            <code>_W</code> vector to a <code>_B</code> one is the classic simulator bug. The suffix
+            in the variable name makes the mistake visible when reading the code.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>Dot product and cross product</summary>
+            <div class="corpo">
+              <p>Two operations show up all the time:</p>
+              <div class="eq">
+                $$\mathbf a\cdot\mathbf b = a_x b_x + a_y b_y + a_z b_z = \lVert\mathbf
+                a\rVert\,\lVert\mathbf b\rVert\cos\alpha$$
+              </div>
+              <p>
+                The <b>dot product</b> says "how much of a points along b". If it is zero, they are
+                perpendicular. The controller uses it to project the desired force onto the drone's
+                current axis.
+              </p>
+              <div class="eq">
+                $$\mathbf a\times\mathbf b = \begin{pmatrix} a_y b_z - a_z b_y\\ a_z b_x - a_x b_z\\
+                a_x b_y - a_y b_x\end{pmatrix}$$
+              </div>
+              <p>
+                The <b>cross product</b> gives a vector perpendicular to both, with length |a| |b|
+                sin(angle) and direction given by the right-hand rule. Torque is a cross product: τ
+                = r × F, the lever arm times the force.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/core/vec3.ts"
+                  ><code>src/core/vec3.ts</code></a
+                >: immutable vectors <code>{x, y, z}</code> with <code>dot</code>,
+                <code>cross</code>, <code>norma</code> (norm). A home-made library instead of
+                Three.js's <code>Vector3</code>, so the core does not depend on the graphics engine
+                (ADR-010). The conventions are in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/convencoes.md"
+                  ><code>docs/convencoes.md</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="rotacoes">
+          <h3>Rotations and Euler angles</h3>
+          <div class="intuicao">
+            The drone's orientation is "which rotation takes the world frame to the body frame". The
+            most natural way to describe it is with three angles, the <b>Euler</b> angles: how much
+            it turned its nose (<b>yaw</b> ψ), how much it lowered its nose (<b>pitch</b> θ) and how
+            much it tilted sideways (<b>roll</b> φ). Great for people, bad for computation.
+          </div>
+          <p>
+            In 2D it is easy: a rotation is a single angle, and rotating a point (x, y) by θ gives
+          </p>
+          <div class="eq">
+            $$\begin{aligned} x' &amp;= x\cos\theta - y\sen\theta\\ y' &amp;= x\sen\theta +
+            y\cos\theta\end{aligned}$$
+          </div>
+          <p>
+            In 3D the rotation can be about any axis, and rotating in different orders gives
+            different results (take a book, tip it 90° forward and then 90° sideways; now do it in
+            the opposite order). Euler angles deal with this by fixing an order: in this project,
+            first yaw (z), then pitch (body y), then roll (body x).
+          </p>
+          <h4>The problem: gimbal lock</h4>
+          <p>
+            When pitch reaches 90° (nose pointing at the ground; at −90°, at the sky), the roll axis
+            lines up with the axis the yaw was applied about. Rolling and yawing become the same
+            motion: the three angles only describe two directions of rotation. Near that point, a
+            small change in orientation can require a huge change in the angles, and the sine and
+            cosine math becomes unstable. An acrobatic drone flies through there; an integrator that
+            used Euler angles would break. The demo in the next section has a button that shows it.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>Rotation matrix</summary>
+            <div class="corpo">
+              <p>
+                Any 3D rotation is a 3×3 matrix R with orthonormal columns and det R = +1. The
+                columns of R<sub>WB</sub> are the body axes written in the world frame, and v<sub
+                  >W</sub
+                >
+                = R<sub>WB</sub>·v<sub>B</sub>. It has no gimbal lock, but it uses 9 numbers for 3
+                degrees of freedom, and after many multiplications with rounding error it stops
+                being orthonormal (the drone "stretches"). It has to be re-orthonormalized, which is
+                expensive. Quaternions sit in between: 4 numbers, no gimbal lock, and fixing them
+                only takes dividing by the norm.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="quaternios">
+          <h3>Quaternions</h3>
+          <div class="intuicao">
+            A unit quaternion stores a rotation as <b>an axis and an angle</b>, packed into four
+            numbers: q = (cos(θ/2), sin(θ/2)·axis). To rotate a vector, you "multiply" it by q. To
+            apply two rotations in a row, you multiply the two quaternions. There is no gimbal lock,
+            and fixing numerical error is just normalizing.
+          </div>
+
+          <h4>Step 1: complex numbers are already 2D rotations</h4>
+          <p>
+            A complex number z = a + b·i is a point (a, b) in the plane, with the rule i² = −1.
+            Multiplying by i rotates the point by 90°: (1 + 0i)·i = i, and i·i = −1. More generally,
+            the number e<sup>iθ</sup> = cos θ + i·sin θ has length 1, and multiplying any z by it
+            rotates z by θ without changing its length. Work it out with z = x + iy and you get the
+            2D formula above again. So in 2D,
+            <b>rotating is multiplying by a number of length 1</b>, and doing two rotations is
+            multiplying the two numbers.
+          </p>
+
+          <h4>Step 2: in 3D we need three "i"s</h4>
+          <p>
+            Hamilton spent years trying to pull the same trick in 3D with two imaginary units and
+            failed. In 1843 he realized he needed <b>three</b>, i, j and k, and four numbers in
+            total. The rule he carved into a bridge in Dublin:
+          </p>
+          <div class="eq">$$i^2 = j^2 = k^2 = ijk = -1$$</div>
+          <p>
+            From it follows that i·j = k, j·k = i, k·i = j, but j·i = −k: order matters, just like
+            with 3D rotations. A quaternion is q = w + x·i + y·j + z·k, which the code stores as
+            <code>(w, x, y, z)</code>: a real part w and a vector part (x, y, z).
+          </p>
+
+          <h4>Step 3: the quaternion of a rotation</h4>
+          <p>To rotate by an angle θ about the unit axis n:</p>
+          <div class="eq">
+            $$q = \Big(\cos\tfrac{\theta}{2},\;\; \sen\tfrac{\theta}{2}\,n_x,\;\;
+            \sen\tfrac{\theta}{2}\,n_y,\;\; \sen\tfrac{\theta}{2}\,n_z\Big)$$
+          </div>
+          <p>
+            This q always has length 1 (cos² + sin² = 1). And to rotate a vector v, we write v as a
+            "pure" quaternion (0, v) and make a sandwich:
+          </p>
+          <div class="eq">
+            $$\mathbf v' = q \otimes (0, \mathbf v) \otimes q^{*}, \qquad q^{*} = (w, -x, -y, -z)\
+            \text{(the conjugate)}$$
+          </div>
+          <p>
+            <b>Why θ/2?</b> Because v is multiplied by q on both sides: each side rotates "half".
+            This has a curious consequence you can see in the demo:
+            <b>q and −q are the same rotation</b>, and rotating 360° takes q to −q (the inner angle
+            has only moved 180°). Only after 720° does q become itself again.
+          </p>
+
+          <h4>Step 4: composing and inverting</h4>
+          <p>
+            Two rotations in a row are a product. In this project, q<sub>WB</sub> takes vectors from
+            the body to the world; applying first a and then b (about body axes) is q = a ⊗ b. The
+            inverse of a unit quaternion is its conjugate: rotating back is just flipping the sign
+            of the vector part. Since the product does not commute, a ⊗ b ≠ b ⊗ a, and the demo has
+            two buttons so you can see the difference.
+          </p>
+
+          <div class="interativo" data-demo="quaternio"></div>
+          <p class="legenda-fig">
+            Drag to orbit the camera. The yellow axis is the rotation axis; the thin colored axes
+            that turn with the drone are the body axes (red = front, green = left, blue = up). The
+            numbers come from <code>src/core/quat.ts</code>, the same code the simulator runs.
+          </p>
+
+          <h4>Step 5: the quaternion over time</h4>
+          <p>
+            The simulator has to update the orientation every step, given that the drone spins with
+            angular velocity ω (measured in the body frame, in rad/s). The derivative of the
+            quaternion is
+          </p>
+          <div class="eq">$$\dot q = \tfrac12\, q \otimes (0,\ \boldsymbol\omega_B)$$</div>
+          <p>
+            The integrator (see <a href="#integracao">integration</a>) adds this up step by step.
+            With rounding error, |q| drifts away from 1 very slowly; dividing q by |q| after each
+            step fixes it.
+          </p>
+
+          <details class="nivel matematica">
+            <summary>
+              <span class="rotulo">math</span>Hamilton product, exp/log and attitude error
+            </summary>
+            <div class="corpo">
+              <p>Writing p = (p<sub>w</sub>, <b>p</b>) and q = (q<sub>w</sub>, <b>q</b>):</p>
+              <div class="eq">
+                $$p \otimes q = \big(\,p_w q_w - \mathbf p\cdot\mathbf q,\;\; p_w\,\mathbf q +
+                q_w\,\mathbf p + \mathbf p\times\mathbf q\,\big)$$
+              </div>
+              <p>
+                The <b>p</b> × <b>q</b> term is what makes order matter. The
+                <b>exponential map</b> takes a "rotation vector" θ·n (angle times axis) to the
+                quaternion, and the <b>logarithm</b> does the reverse; they are used to integrate
+                rotations and to measure "how much is left to turn".
+              </p>
+              <p>
+                <b>Attitude error</b> (ADR-011): if the drone is at q and we want q<sub>ref</sub>,
+                the remaining rotation, seen from the body, is q<sub>e</sub> = q* ⊗ q<sub>ref</sub>.
+                For small errors, 2·(vector part of q<sub>e</sub>) ≈ angle·axis. That vector becomes
+                the angular-rate command. If w<sub>e</sub> &lt; 0, the sign is flipped: that is the
+                "short way" (q and −q are the same rotation, but one asks for a 350° turn and the
+                other for 10°).
+              </p>
+              <p>
+                A complete, free reference: J. Solà,
+                <i>Quaternion kinematics for the error-state Kalman filter</i> (2017). Watch out:
+                there are two conventions (Hamilton and JPL) with the multiplication reversed; the
+                project uses Hamilton, like Eigen, ROS and PX4.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/core/quat.ts"
+                  ><code>src/core/quat.ts</code></a
+                >: <code>mul</code> (Hamilton product), <code>girar</code> (rotate: the sandwich),
+                <code>deEixoAngulo</code> (from axis-angle), <code>exp</code>/<code>log</code>,
+                <code>derivadaQ</code> (the q̇ above), <code>deEuler</code>/<code>paraEuler</code>
+                (only for showing angles on screen). The attitude error is in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/cascata3d.ts"
+                  ><code>src/control/cascata3d.ts</code></a
+                >. Tests in <code>tests/core/quat.test.ts</code> check, for example, that i·j = k
+                and j·i = −k, that <code>girar</code> is the sandwich q ⊗ (0, v) ⊗ q* and that
+                integrating a constant ω gives exp(ω·t).
+              </p>
+            </div>
+          </details>
+          <div class="nas-fases">
+            <a href="./fase2.html">Phase 2</a> integrates the 3D drone's quaternion at 500 Hz and
+            controls attitude through the quaternion error. "Manual mode" converts what you ask for
+            on the keyboard (angles) into a quaternion only once, at the boundary.
+          </div>
+        </section>
+
+        <!-- ================================================================ PHYSICS -->
+        <section id="fisica">
+          <h2><span class="secao-num">2</span>Physics</h2>
+          <p>
+            The simulator has to answer one question, 500 times per second: "with the motors
+            spinning like this, where will the drone be 2 milliseconds from now?". For that we need
+            to understand what each motor does, how the four together push and turn the drone, and
+            how to step forward in time on a computer.
+          </p>
+        </section>
+
+        <section id="como-voa">
+          <h3>How a drone flies</h3>
+          <div class="intuicao">
+            Each propeller pushes air down and, by Newton's 3rd law, the air pushes the propeller
+            up: that is <b>thrust</b>. It always points along the drone's own "up". The drone has no
+            way to push sideways: to move forward, it <b>tilts</b>, and part of the thrust starts
+            pointing forward. All the difficulty of controlling a drone comes from that.
+          </div>
+          <p>Let us build the drone from the bottom up.</p>
+          <ol>
+            <li>
+              <b>One propeller.</b> Thrust grows with the square of the spin speed: f =
+              k<sub>F</sub>·Ω². Doubling the speed quadruples the thrust. On the Crazyflie (the
+              reference drone, 27 g), each motor makes at most 0.148 N, at about 62,500 rpm.
+            </li>
+            <li>
+              <b>The weight.</b> The drone weighs m·g = 0.027 × 9.81 ≈ 0.265 N. With 4 motors of
+              0.148 N, it has 0.59 N at most: about 2.2 times its weight. To hover, each motor needs
+              a bit less than half of its maximum.
+            </li>
+            <li>
+              <b>Torque from a difference.</b> If the left motor pushes harder than the right one,
+              the drone turns (rolls) to the right. The torque is the arm times the difference: M =
+              arm·(f<sub>left</sub> − f<sub>right</sub>). That is how the drone tilts.
+            </li>
+            <li>
+              <b>Tilt to move.</b> Tilted by φ, the thrust F has a vertical part F·cos φ (which
+              holds up the weight) and a horizontal part F·sin φ (which accelerates the drone
+              sideways). Tilting more moves faster, but leaves less to hold up the weight.
+            </li>
+            <li>
+              <b>Reaction torque.</b> A propeller spinning through the air feels drag, and the motor
+              turning it pushes the drone the opposite way. If all four propellers spun the same
+              way, the drone would spin forever. That is why two turn clockwise (CW) and two
+              counterclockwise (CCW), diagonally. Speeding up the CW ones and slowing the CCW ones
+              (keeping the sum) turns the drone's nose without climbing or sinking: that is
+              <b>yaw</b>.
+            </li>
+          </ol>
+          <p>
+            The demo below is the 2D version of the drone (as in <a href="./fase1.html">Phase 1</a>:
+            seen from the front, two rotors). <b>You are the controller</b>: try to keep it still in
+            the air just by moving the two thrusts.
+          </p>
+          <div class="interativo" data-demo="semControle"></div>
+          <p class="legenda-fig">
+            The yellow arrows are each rotor's thrust. The drone is drawn 4× larger.
+          </p>
+          <p>
+            With exactly m·g/2 on each rotor it stays put. With 1% more on one side it starts to
+            rotate slowly, and by the time you notice it is already upside down. That happens
+            because the drone is <b>unstable</b>: any tilt creates sideways acceleration, and
+            nothing in the physics brings it back. It is also <b>underactuated</b>: it has 3 things
+            to control (y, z and φ) with 2 motors. In 3D it is 6 (position and orientation) with 4
+            motors. Nobody flies a drone without a computer correcting it hundreds of times per
+            second, and that is what the <a href="#controle">control</a> section is about.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>The planar drone equations</summary>
+            <div class="corpo">
+              <p>
+                State: position (y, z), angle φ and the velocities. Inputs: f<sub>left</sub>,
+                f<sub>right</sub>.
+              </p>
+              <div class="eq">
+                $$\begin{aligned} F &amp;= f_\text{left} + f_\text{right} &amp; M &amp;=
+                \ell\,(f_\text{left} - f_\text{right})\\[4pt] m\,\ddot y &amp;= -F\sen\varphi &amp;
+                m\,\ddot z &amp;= F\cos\varphi - m g\\[4pt] I\,\ddot\varphi &amp;= M \end{aligned}$$
+              </div>
+              <p>
+                Here ℓ is the arm (from the center to the rotor). The sign of ÿ is negative because,
+                with the camera in the east looking west, a positive roll (to the drone's left,
+                which is the right of the screen) pushes toward −y.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/physics/planar.ts"
+                  ><code>src/physics/planar.ts</code></a
+                >: <code>forcaETorque</code> (force and torque; clamps each rotor between 0 and the
+                maximum) and <code>derivada</code> (the derivative: the four lines above). Crazyflie
+                parameters in <code>CRAZYFLIE</code> (ADR-007).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="mixer">
+          <h3>Four motors, four commands</h3>
+          <div class="intuicao">
+            The controller does not think in motors; it thinks "I want this total thrust and these
+            three torques". The <b>mixer</b> translates: it gives each motor its share of the thrust
+            and adds or subtracts a little to create each torque. When the request does not fit (a
+            motor would have to go past its maximum), it cuts whatever matters least.
+          </div>
+          <p>
+            In the PX4-standard Quad X (ADR-003), seen from above: M1 front-right and M2 back-left
+            spin CCW; M3 front-left and M4 back-right spin CW. For each command:
+          </p>
+          <table>
+            <tr>
+              <th>I want to</th>
+              <th>I do</th>
+            </tr>
+            <tr>
+              <td>Climb</td>
+              <td>all of them more</td>
+            </tr>
+            <tr>
+              <td>Roll right (τx &gt; 0)</td>
+              <td>left side (M2, M3) more, right side (M1, M4) less</td>
+            </tr>
+            <tr>
+              <td>Lower the nose (τy &gt; 0)</td>
+              <td>back (M2, M4) more, front (M1, M3) less</td>
+            </tr>
+            <tr>
+              <td>Turn left (τz &gt; 0)</td>
+              <td>the CW ones (M3, M4) more, the CCW ones (M1, M2) less</td>
+            </tr>
+          </table>
+          <div class="interativo" data-demo="mixer"></div>
+          <p class="legenda-fig">
+            Top view, front facing up. The ring around each motor shows its thrust (full ring =
+            maximum). Blue: CCW propeller; yellow: CW. Math from <code>src/control/mixerX.ts</code>.
+          </p>
+          <p>
+            Notice that yaw asks for much smaller torques than roll: a propeller's reaction torque
+            is κ ≈ 0.006 m times its thrust, while each motor's effective arm (d) is 3.3 cm, five
+            times more. Turning the nose is the drone's weakest command, and that is why it is the
+            first to be sacrificed.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>The mixer matrix and saturation</summary>
+            <div class="corpo">
+              <p>With d = arm/√2 and κ = propeller torque/thrust, the physics is linear:</p>
+              <div class="eq">
+                $$\begin{pmatrix} T\\ \tau_x\\ \tau_y\\ \tau_z \end{pmatrix} = \begin{pmatrix} 1
+                &amp; 1 &amp; 1 &amp; 1\\ -d &amp; +d &amp; +d &amp; -d\\ -d &amp; +d &amp; -d &amp;
+                +d\\ -\kappa &amp; -\kappa &amp; +\kappa &amp; +\kappa \end{pmatrix} \begin{pmatrix}
+                f_1\\ f_2\\ f_3\\ f_4 \end{pmatrix}$$
+              </div>
+              <p>
+                The mixer is the inverse of that matrix. Since the rows are orthogonal, the inverse
+                is the transpose divided by each row's squared norm (4, 4d², 4d², 4κ²). When some
+                f<sub>i</sub> would leave [0, f<sub>max</sub>], the PX4 / "airmode" priority
+                applies: <b>roll and pitch &gt; total thrust &gt; yaw</b>. Staying upright matters
+                more than holding altitude, which matters more than heading.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/mixerX.ts"
+                  ><code>src/control/mixerX.ts</code></a
+                >
+                (<code>misturarX</code>, with the three saturation steps commented) and the forward
+                direction, on the physics side, in <code>empuxoETorque</code> (thrust and torque) in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/physics/quadricoptero.ts"
+                  ><code>src/physics/quadricoptero.ts</code></a
+                >. Motor numbering in ADR-003.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="newton-euler">
+          <h3>Newton–Euler: the drone in 3D</h3>
+          <div class="intuicao">
+            These are two of Newton's laws, one for moving and one for turning. Moving: force = mass
+            × acceleration. Turning: torque = "rotational mass" (inertia) × angular acceleration,
+            plus a term that shows up because the rotating body is itself rotating.
+          </div>
+          <div class="eq">
+            $$\begin{aligned} \dot{\mathbf p} &amp;= \mathbf v &amp;&amp; \text{position changes
+            with velocity}\\ m\,\dot{\mathbf v} &amp;= m\,\mathbf g +
+            R(q)\begin{pmatrix}0\\0\\T\end{pmatrix} + \mathbf D &amp;&amp; \text{forces, in the
+            world}\\ \dot q &amp;= \tfrac12\, q\otimes(0,\ \boldsymbol\omega) &amp;&amp;
+            \text{orientation changes with angular velocity}\\ J\,\dot{\boldsymbol\omega} &amp;=
+            \boldsymbol\tau - \boldsymbol\omega\times(J\boldsymbol\omega) &amp;&amp; \text{torques,
+            in the body}\\ \dot\Omega_i &amp;= \frac{\Omega_{\text{cmd},i} - \Omega_i}{\tau_m}
+            &amp;&amp; \text{each motor takes}\sim 20\text{ ms} \end{aligned}$$
+          </div>
+          <p>
+            Read it line by line: the thrust T points along the body's "up" and R(q) carries it into
+            the world; gravity is already in the world. The torque τ comes from the mixer. The term
+            ω × (J·ω) is the gyroscopic effect: a body spinning about a "crooked" axis tends to
+            change axis on its own (it is what makes a spinning top precess). The last line says the
+            motor does not change speed instantly: it approaches the command with a time constant of
+            ~20 ms (ADR-012), and the controller has to live with that.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/physics/quadricoptero.ts"
+                  ><code>src/physics/quadricoptero.ts</code></a
+                >, function <code>derivadaQuad</code>: the five lines above, almost literally. The
+                full derivation and the validation against a SciPy reference are in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase2-modelo.md"
+                  ><code>docs/fase2-modelo.md</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="integracao">
+          <h3>Numerical integration: Euler and RK4</h3>
+          <div class="intuicao">
+            The equations give the <b>rate of change</b> right now (the derivative). To know where
+            the drone will be dt from now, the simplest way is "new position = position + velocity ×
+            dt". If dt is small, it works; if it is large, the error builds up. RK4 looks at the
+            derivative at four points in the step and averages them, and makes far less error with
+            the same dt.
+          </div>
+          <p>
+            A spring is the perfect test, because the exact answer is known (a cosine) and the
+            energy should stay constant. Increase the step and watch each method fail in its own
+            way.
+          </p>
+          <div class="interativo" data-demo="integradores"></div>
+          <ul>
+            <li>
+              <b>Explicit Euler</b>: uses the old velocity to move. On a spring, the energy grows
+              every step and the oscillation "blows up". The simulator does not use it; it is here
+              for comparison.
+            </li>
+            <li>
+              <b>Semi-implicit Euler</b>: updates the velocity first and moves with the new
+              velocity. Swapping the order of two lines makes the energy oscillate instead of
+              growing. It gets the phase wrong, but does not blow up. It is the default in many game
+              engines.
+            </li>
+            <li>
+              <b>RK4</b>: four evaluations of the derivative per step. Halving dt divides the error
+              by ~16. It is the project default (ADR-008): at 500 Hz, the error is negligible.
+            </li>
+          </ul>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>The formulas</summary>
+            <div class="corpo">
+              <div class="eq">
+                $$\begin{aligned} &amp;\text{Explicit Euler:} &amp;&amp; x \leftarrow x +
+                f(x)\,\Delta t\\[4pt] &amp;\text{Semi-implicit Euler:} &amp;&amp; v \leftarrow v +
+                a(p)\,\Delta t, \quad p \leftarrow p + v\,\Delta t\\[4pt] &amp;\text{RK4:}
+                &amp;&amp; k_1 = f(x), \quad k_2 = f\big(x + \tfrac{\Delta t}{2}k_1\big), \quad k_3
+                = f\big(x + \tfrac{\Delta t}{2}k_2\big), \quad k_4 = f(x + \Delta t\,k_3)\\ &amp;
+                &amp;&amp; x \leftarrow x + \tfrac{\Delta t}{6}\,(k_1 + 2k_2 + 2k_3 + k_4)
+                \end{aligned}$$
+              </div>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/physics/integradores.ts"
+                  ><code>src/physics/integradores.ts</code></a
+                >. The fixed 2 ms step and the accumulator that decouples the physics from the
+                screen's rhythm are in <code>src/sim/relogio.ts</code> (see
+                <a href="#passo-fixo">fixed step</a>).
+              </p>
+            </div>
+          </details>
+          <div class="nas-fases">
+            In <a href="./fase1.html">Phase 1</a> you can switch the integrator mid-flight. With the
+            drone hovering, the difference is invisible at 500 Hz; it shows up in fast maneuvers and
+            with large steps.
+          </div>
+        </section>
+
+        <!-- ================================================================ CONTROL -->
+        <section id="controle">
+          <h2><span class="secao-num">3</span>Control</h2>
+          <p>
+            In the previous section you tried to hold the drone in the air and could not. Nobody
+            can: it is unstable and reacts within milliseconds. Control is the piece of code that
+            does it for us, looking at the drone's state and correcting the motors hundreds of times
+            per second.
+          </p>
+        </section>
+
+        <section id="realimentacao">
+          <h3>Feedback: measure, compare, correct</h3>
+          <div class="intuicao">
+            Open loop is computing the command once and hoping ("m·g/2 on each rotor should do it").
+            Closed loop, or <b>feedback</b>, is measuring the result and correcting based on the
+            <b>error</b>: error = where I want to be − where I am. It is what you do when driving:
+            you do not compute the steering angle for the whole trip, you keep correcting while
+            watching the road.
+          </div>
+          <p>
+            Feedback corrects what the model does not know: an extra load, a gust of wind, a weaker
+            motor. The price is that a badly tuned controller can make things worse, overcorrecting
+            and oscillating. Tuning that balance is what PID is about.
+          </p>
+        </section>
+
+        <section id="pid">
+          <h3>PID: three reactions to the error</h3>
+          <div class="intuicao">
+            PID adds up three reactions to the error. <b>P</b>: pushes in proportion to the error,
+            like a spring. <b>D</b>: brakes in proportion to the velocity, like a damper. <b>I</b>:
+            accumulates the error over time and pushes harder and harder while it does not go away,
+            like a stubborn memory.
+          </div>
+
+          <h4>P only: a spring</h4>
+          <p>
+            We want the drone to climb from 0 to 1 m. With only the P term, the command is a =
+            kp·error: far from the target, it accelerates a lot; close to it, a little. Sounds good,
+            but when the drone reaches the target it still has speed, overshoots, and P pulls it
+            back. With nothing to remove energy, it oscillates forever, exactly like a mass on a
+            spring. A larger kp only makes the spring stiffer (it oscillates faster).
+          </p>
+
+          <h4>P + D: a spring with a damper</h4>
+          <p>
+            The D term looks at the velocity: a = kp·error − kd·velocity. When the drone approaches
+            the target fast, D brakes before it gets there. Too little kd: it still overshoots the
+            target (<b>overshoot</b>) and swings a few times. Too much kd: it arrives slowly,
+            "sinking through honey". In between lies <b>critical damping</b>, the fastest response
+            without overshooting. The project applies D to the measurement (the drone's velocity),
+            not to the error, to avoid a jolt when the target jumps.
+          </p>
+
+          <h4>+ I: the memory</h4>
+          <p>
+            Now the drone carries 30% more weight than the controller thinks it has. The PD asks for
+            the right acceleration for the wrong mass and the drone stalls <i>below</i> the target:
+            there, the error is exactly large enough for P to make up for the extra weight. That is
+            the <b>steady-state error</b>. The I term adds up the error over time (ki·∫error dt);
+            while any error remains, it grows, until it lifts the drone. It is the only one of the
+            three that drives that error to zero.
+          </p>
+
+          <h4>The dark side of I: windup</h4>
+          <p>
+            Motors have limits. If the target is far away and the PID output is already maxed out,
+            the error stays large and the integrator keeps accumulating a command nobody can
+            deliver. When the drone finally arrives, the integrator is "wound up" and pushes it far
+            past the target. The remedy, <b>anti-windup</b>, is simple: while the output is
+            saturated in the same direction as the error, the integrator stops accumulating.
+          </p>
+
+          <div class="interativo" data-demo="pid"></div>
+          <p class="legenda-fig">
+            Top: the height; bottom: each PID term and the final output (limited by the gray lines).
+            The controller is the <code>PID</code> class from <code>src/control/pid.ts</code>, the
+            same one the simulator uses. The target jumps to 1 m at t = 0.5 s.
+          </p>
+          <p>
+            Try the buttons in order: the project default (critically damped PD); no kd (oscillates
+            forever); 30% load without I (stays 18 cm below); with I (gets there, but overshoots);
+            and windup (with a tight output limit and anti-windup off, the overshoot is huge. Turn
+            anti-windup on and compare).
+          </p>
+
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>Natural frequency and damping</summary>
+            <div class="corpo">
+              <p>
+                For the "drone that only goes up and down" (z̈ = a) with the PD law a = kp·e − kd·ż:
+              </p>
+              <div class="eq">
+                $$\ddot z + k_d\,\dot z + k_p\,z = k_p\,z_\text{ref} \quad\longleftrightarrow\quad
+                \ddot z + 2\zeta\omega_n\,\dot z + \omega_n^2\,z = \omega_n^2\,z_\text{ref}$$
+                $$\omega_n = \sqrt{k_p}\ \ \text{(speed)}, \qquad \zeta = \frac{k_d}{2\sqrt{k_p}}\ \
+                \text{(damping: } \zeta = 1 \text{ critical, } \zeta &lt; 1 \text{ oscillates, }
+                \zeta &gt; 1 \text{ sluggish)}$$
+              </div>
+              <p>
+                With kp = 16 and kd = 8, ωₙ = 4 rad/s and ζ = 1: that is the Phase 1 altitude gain.
+                With an extra load fraction c, the thrust m·(g + a) only holds up the mass m·(1 + c)
+                if a = c·g. Without I, that acceleration has to come from P, so the steady-state
+                error is e = c·g/kp = 0.3 × 9.81/16 ≈ 0.18 m. Notice that the PID returns an
+                acceleration, not a force: these are "normalized gains" (ADR-009), and the same
+                gains work for any mass.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/pid.ts"
+                  ><code>src/control/pid.ts</code></a
+                >: <code>atualizar(erro, erroDerivada, dt)</code> (update(error, errorDerivative,
+                dt)) in ~20 lines, with the conditional-integration anti-windup commented. Tests in
+                <code>tests/control/pid.test.ts</code>.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="cascata">
+          <h3>Cascade control</h3>
+          <div class="intuicao">
+            The drone cannot accelerate sideways directly: it first has to tilt. So we use two
+            stacked controllers. The <b>outer</b> one (position) says "to get there, I need to be
+            tilted 12°". The <b>inner</b> one (angle) makes the drone tilt 12°, fast. The inner one
+            has to be much faster than the outer one, or the two fight each other.
+          </div>
+          <p>
+            In <a href="./fase1.html">Phase 1</a>, the cascade has two levels: position (y, z) →
+            desired acceleration → desired angle and thrust, and angle φ → torque → mixer. Click the
+            scene to move the target.
+          </p>
+          <div class="interativo" data-demo="cascata"></div>
+          <p class="legenda-fig">
+            The core's <code>SimuladorPlanar</code> and <code>ControladorCascata</code>, running
+            right here. On the right, the angle the outer loop asks for (dashed) and the one the
+            drone actually has.
+          </p>
+          <p>
+            With the default gains, the real φ follows the request with almost no lag: the inner
+            loop has ωₙ = 25 rad/s, about 7× the outer one (3.5 rad/s). With a slow inner loop, the
+            drone asks for a tilt and it arrives late; the outer loop, unaware, asks for more, and
+            the position oscillates. With the angle gain too high, the inner loop becomes unstable
+            on its own (the drone shakes and falls). This separation of time scales is the design
+            rule of every cascade: each loop about 5× slower than the one inside it.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>From acceleration to angle</summary>
+            <div class="corpo">
+              <p>
+                The outer loop produces the desired acceleration (a<sub>y</sub>, a<sub>z</sub>).
+                From the planar drone equations, the thrust vector has to be m·(a<sub>y</sub>, g +
+                a<sub>z</sub>), so:
+              </p>
+              <div class="eq">
+                $$\begin{aligned} \varphi_\text{ref} &amp;= \operatorname{atan2}(-a_y,\ g + a_z)
+                &amp;&amp; \text{limited to } \pm 35^\circ\\ F &amp;= \frac{m\,(g +
+                a_z)}{\cos\varphi} &amp;&amp; \text{with the current } \varphi \text{: tilted, it
+                needs more thrust}\\ M &amp;= I\cdot \mathrm{PID}_\varphi(\varphi_\text{ref} -
+                \varphi) \end{aligned}$$
+              </div>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/cascata.ts"
+                  ><code>src/control/cascata.ts</code></a
+                >
+                (2D) and the fixed-step loop that calls position at 100 Hz and angle at 250 Hz in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/sim/simuladorPlanar.ts"
+                  ><code>src/sim/simuladorPlanar.ts</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="controle-3d">
+          <h3>In 3D: four levels and a shortcut</h3>
+          <p>
+            The 3D drone (<a href="./fase2.html">Phase 2</a>) uses the same idea, with the PX4
+            structure:
+          </p>
+          <div class="eq">
+            $$\begin{aligned} &amp;\text{position} \xrightarrow{\;P\;} \text{velocity}
+            \xrightarrow{\;PI\;} \text{acceleration} &amp;&amp; \text{100 Hz}\\ &amp;\longrightarrow
+            (\text{attitude, thrust}) \xrightarrow{\;P\;} \text{angular rate} &amp;&amp; \text{250
+            Hz}\\ &amp;\xrightarrow{\;PID\;} \text{torque} \longrightarrow \text{mixer}
+            \longrightarrow \text{motors} &amp;&amp; \text{500 Hz} \end{aligned}$$
+          </div>
+          <ul>
+            <li>
+              <b>Acceleration → attitude.</b> The desired force is m·(a + g·ẑ); the body z axis has
+              to point along it. That defines roll and pitch; yaw is left free and chosen
+              separately.
+            </li>
+            <li>
+              <b>Attitude → rate.</b> The error is a quaternion (q* ⊗ q<sub>ref</sub>, see
+              <a href="#quaternios">quaternions</a>), not a difference of Euler angles: no gimbal
+              lock and always the short way around (ADR-011).
+            </li>
+            <li>
+              <b>The shortcut: feedforward.</b> When there is a planned trajectory, we already know
+              in advance the acceleration and even the angular rate the drone will need (thanks to
+              <a class="termo" href="#g-planicidade">differential flatness</a>). The controller adds
+              that directly and leaves feedback to correct only the error (ADR-019). That is what
+              allows flying at 3 m/s with a few centimeters of error in
+              <a href="./fase4.html">Phase 4</a>.
+            </li>
+          </ul>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/cascata3d.ts"
+                  ><code>src/control/cascata3d.ts</code></a
+                >; gains and bandwidths of each loop explained in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase2-modelo.md#4-controle-em-cascata"
+                  ><code>docs/fase2-modelo.md</code></a
+                >
+                (ADR-013); feedforward in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase4-trajetoria.md"
+                  ><code>docs/fase4-trajetoria.md</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================ WORLD -->
+        <section id="mundo">
+          <h2><span class="secao-num">4</span>World</h2>
+          <p>
+            Until now the drone was flying in empty space. To have walls, pillars and people walking
+            around, the simulator needs a way to store the world in memory and to quickly answer two
+            questions: "is this point inside something?" and "if I head off in this direction, where
+            do I hit?".
+          </p>
+        </section>
+
+        <section id="voxels">
+          <h3>The world in cubes</h3>
+          <div class="intuicao">
+            The world is a big box sliced into equal cubes, the <b>voxels</b> (the "pixel" of 3D).
+            Each cube stores a single number: 0 if it is free, 1 if it is occupied. A wall is a row
+            of occupied cubes. It is coarse, but it is fast, simple and easy to test.
+          </div>
+          <p>
+            The cubes are stored in a single list, one after the other. Cell (i, j, k), with i
+            pointing east, j north and k up, sits at position
+          </p>
+          <div class="eq">$$n = i + n_x\,\big(j + n_y\,k\big)$$</div>
+          <p>
+            and the point (x, y, z) falls in cell \(i = \lfloor (x - x_0)/r \rfloor\), and likewise
+            for j and k, where r is the cube side and x<sub>0</sub> is the corner of the grid. Both
+            computations cost almost nothing. A 20 × 20 × 5 m map with 0.5 m cubes has 40 × 40 × 10
+            = 16,000 cells, which fit in 16 kB.
+          </p>
+          <p>
+            The cube size is a trade-off (ADR-014). At 0.5 m, a 1 m door becomes two free cells, and
+            A* explores few cells. At 10 cm the map would be 125 times larger. The scenarios (wall,
+            window, maze, U-shaped dead end) are drawn as text floor plans and can be exported as
+            JSON. The forest is generated from a seed, so the same seed always gives the same
+            forest.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/gradeVoxels.ts"
+                  ><code>src/world/gradeVoxels.ts</code></a
+                >
+                (the grid, a <code>Uint8Array</code>) and
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/cenario.ts"
+                  ><code>src/world/cenario.ts</code></a
+                >
+                (ready-made scenarios, text floor plans and the JSON format).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="raycasting">
+          <h3>Raycasting: where a ray hits</h3>
+          <div class="intuicao">
+            Casting a ray means asking "walking in a straight line from here, what is the first
+            occupied cube?". The naive way takes small steps and tests each point, but it can skip
+            right over the corner of a cube. The right way walks <b>from face to face</b>: at each
+            step, it moves to the neighboring cube whose face the ray crosses first. That way it
+            visits every cube the ray touches, one by one, in order, without skipping any.
+          </div>
+          <div class="interativo" data-demo="raycast"></div>
+          <p class="legenda-fig">
+            Blue: cells visited by <code>percorrerRaio</code> (the numbers are the order). Red: the
+            wall the ray hits. Purple: the points of the fixed-step method.
+          </p>
+          <p>
+            It is the Amanatides and Woo algorithm (1987). The LIDAR uses it to measure distances,
+            the occupancy map uses it to mark what each beam passed through, and the planner's line
+            of sight uses it to know whether it can go straight from one point to another.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>Walking from face to face</summary>
+            <div class="corpo">
+              <p>
+                The ray is \(\mathbf p(t) = \mathbf o + t\,\mathbf d\), with d a unit vector (so t
+                is the distance). For each axis, we keep two numbers:
+              </p>
+              <div class="eq">
+                $$\begin{aligned} t_\text{max}^x &amp;= \text{the } t \text{ at which the ray
+                crosses the next face in } x\\ \Delta t^x &amp;= \frac{r}{|d_x|} \quad \text{(how
+                much } t \text{ it takes to cross a whole cube in } x\text{)} \end{aligned}$$
+              </div>
+              <p>
+                At each step, we pick the axis with the smallest t<sub>max</sub>, move one cell
+                along it and add Δt to that t<sub>max</sub>. It is all comparisons and additions,
+                with no square root or division inside the loop.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/raycast.ts"
+                  ><code>src/world/raycast.ts</code></a
+                >: <code>percorrerRaio</code> (walk the ray) and <code>lancarRaio</code> (cast the
+                ray: the LIDAR's ray, which also tests the ground).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="colisao">
+          <h3>Collision and moving obstacles</h3>
+          <p>
+            For the physics, the drone is a <b>sphere</b> with a 7 cm radius (46 mm arm plus the
+            propeller). It has crashed if the distance from the sphere's center to some occupied
+            cube is less than the radius. The check only looks at the few cubes around the drone, so
+            it fits 500 times per second.
+          </p>
+          <p>
+            The moving obstacles in <a href="./fase5.html">Phase 5</a> have simple shapes: birds are
+            15 cm spheres, people are vertical <b>capsules</b> (a cylinder with rounded ends) 1.70 m
+            tall. Each one picks a random free destination, walks there in a straight line at a
+            random speed, sometimes stops, and picks again (ADR-021). All with a seed, so a failure
+            can be reproduced exactly.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/colisao.ts"
+                  ><code>colisao.ts</code></a
+                >,
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/geometria.ts"
+                  ><code>geometria.ts</code></a
+                >
+                (point–box and box–capsule distance) and
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/agentes.ts"
+                  ><code>agentes.ts</code></a
+                >, all in <code>src/world/</code>.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================ PERCEPTION -->
+        <section id="percepcao">
+          <h2><span class="secao-num">5</span>Perception</h2>
+          <p>
+            There is a rule the project has followed since Phase 3:
+            <b>the planner never looks at the real world</b>. It only reads the <i>belief map</i>,
+            what the drone thinks exists. In the early phases the belief was a perfect copy of the
+            world. From <a href="./fase6.html">Phase 6</a> on it is built from what the sensors
+            measure, and the drone discovers the map while it flies.
+          </p>
+        </section>
+
+        <section id="lidar">
+          <h3>LIDAR</h3>
+          <div class="intuicao">
+            A LIDAR measures distances with light. It fires a laser pulse and times how long the
+            light takes to hit something and come back. Since light travels at 300,000 km/s, 1 m of
+            distance is about 6.7 nanoseconds there and back. By spinning the laser and repeating
+            this thousands of times per second, it "draws" its surroundings with points.
+          </div>
+          <div class="eq">
+            $$d = \frac{c\,\Delta t}{2} \qquad \text{(}c\text{ = speed of light; divided by 2
+            because the light goes there and back)}$$
+          </div>
+          <p>
+            The simulated LIDAR has 16 channels (16 stacked lasers, from −25° to +25°), 120 beams
+            per revolution on each channel, 10 revolutions per second, 6 m range and ~2 cm error
+            (ADR-023). Simulating it is easy: each beam is a <a href="#raycasting">ray</a> cast into
+            the real world, plus a bit of noise. The demo uses a single channel, in the flight
+            plane, to fit on a 2D screen.
+          </p>
+          <div class="interativo" data-demo="lidar"></div>
+          <p class="legenda-fig">
+            Left: the real world with the beams (yellow dots = where they hit). Right: the occupancy
+            map the drone builds, with gray = don't know, dark = free, light = occupied. Real code:
+            <code>Lidar</code> and <code>MapaOcupacao</code>.
+          </p>
+          <p>
+            Two weaknesses show up quickly. With <b>too few beams</b>, the rays fan out and thin
+            objects fall between them: a pillar 5 m away may not be seen until the drone gets close.
+            With <b>high noise</b>, walls get "blurry" and the map takes longer to be sure. That is
+            why a map does not trust a single measurement: it gathers evidence.
+          </p>
+        </section>
+
+        <section id="log-odds">
+          <h3>Occupancy map: gathering evidence</h3>
+          <div class="intuicao">
+            Each cell of the map stores <b>how strongly we believe it is occupied</b>, from 0 to 1.
+            A beam that <i>passed through</i> the cell is evidence that it is free; a beam that
+            <i>ended</i> in it is evidence that it is occupied. Each measurement nudges the belief a
+            little, and many measurements that agree make the map confident. A wrong measurement
+            here and there does not spoil anything.
+          </div>
+          <p>
+            The trick for doing this fast is called <b>log-odds</b>. Instead of the probability p,
+            we store
+          </p>
+          <div class="eq">$$L = \ln\frac{p}{1 - p}$$</div>
+          <p>
+            p = 0.5 ("don't know") becomes L = 0; p close to 1 becomes a large positive L; p close
+            to 0 becomes a large negative L. The advantage: by Bayes' rule, folding in a new
+            measurement becomes a <b>sum</b>.
+          </p>
+          <div class="eq">
+            $$L \leftarrow L + \begin{cases} \ln\frac{0.7}{0.3} \approx +0.85 &amp; \text{if the
+            beam ended in the cell}\\[4pt] \ln\frac{0.4}{0.6} \approx -0.41 &amp; \text{if the beam
+            passed through the cell} \end{cases}$$
+          </div>
+          <p>
+            The map also clamps L to a range ([−2, 3.5] in the project). Without that, a cell seen
+            as occupied a thousand times would need a thousand contrary measurements to change its
+            mind: if a door opens, the map never finds out. The demo shows a single cell, with a
+            door that opens halfway through.
+          </p>
+          <div class="interativo" data-demo="logOdds"></div>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>Why it becomes a sum</summary>
+            <div class="corpo">
+              <p>
+                By Bayes' rule, after a measurement z the odds of being occupied are multiplied by
+                the ratio between how likely z is with the cell occupied and with it free. Assuming
+                independent measurements:
+              </p>
+              <div class="eq">
+                $$\frac{p(\text{occ} \mid z_{1:t})}{p(\text{free} \mid z_{1:t})} =
+                \frac{p(\text{occ} \mid z_{1:t-1})}{p(\text{free} \mid z_{1:t-1})} \cdot
+                \frac{p(\text{occ} \mid z_t)}{p(\text{free} \mid z_t)} \cdot
+                \frac{p(\text{free})}{p(\text{occ})}$$
+              </div>
+              <p>
+                With the logarithm, multiplying becomes adding. With p(occ) = 0.5 before any
+                measurement, the last factor equals 1 and drops out. The middle term is the
+                <b>inverse sensor model</b>: what a measurement says about the cell (0.7 if the beam
+                ended in it, 0.4 if it passed through). Details of the model used, such as shifting
+                the hit point by 1/4 voxel and ignoring the ground, are in ADR-024 and in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase6-lidar.md"
+                  ><code>docs/fase6-lidar.md</code></a
+                >. Reference: Thrun, Burgard and Fox, <i>Probabilistic Robotics</i>, ch. 9.
+              </p>
+            </div>
+          </details>
+          <h4>And what I have not seen yet?</h4>
+          <p>
+            An unknown cell may or may not be a wall. The project plans <b>optimistically</b>
+            (ADR-025): unknown counts as free, the drone flies as if it could get through and
+            replans when the LIDAR shows a wall. To avoid being reckless, it only actually enters
+            cells it has already seen to be free.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/perception/lidar.ts"
+                  ><code>src/perception/lidar.ts</code></a
+                >
+                and
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/perception/mapaOcupacao.ts"
+                  ><code>mapaOcupacao.ts</code></a
+                >
+                (<code>integrar</code> makes two passes: first the cells that were hit, then the
+                ones passed through).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="rastreador">
+          <h3>Following what moves: the α-β filter</h3>
+          <div class="intuicao">
+            To dodge a bird, it is not enough to know where it is: you need to know
+            <b>where it is going</b>. The sensor only measures position, and with error. The α-β
+            filter makes a bet ("if it keeps the same velocity, it will be here"), compares it with
+            the new measurement and corrects the bet a little. α says how much to correct the
+            position, β how much to correct the velocity.
+          </div>
+          <div class="eq">
+            $$\begin{aligned} \hat{\mathbf p}^- &amp;= \hat{\mathbf p} + \hat{\mathbf v}\,\Delta t
+            &amp;&amp; \text{bet: it moves in a straight line}\\ \mathbf r &amp;= \mathbf z -
+            \hat{\mathbf p}^- &amp;&amp; \text{how far off the bet was}\\ \hat{\mathbf p} &amp;=
+            \hat{\mathbf p}^- + \alpha\,\mathbf r, \qquad \hat{\mathbf v} = \hat{\mathbf v} +
+            \frac{\beta}{\Delta t}\,\mathbf r &amp;&amp; \text{correct} \end{aligned}$$
+          </div>
+          <div class="interativo" data-demo="rastreador"></div>
+          <p class="legenda-fig">
+            The filter is the <code>Rastreador</code> (tracker) class from Phase 5. The sensor reads
+            at 20 Hz.
+          </p>
+          <p>
+            With α = β = 1 the filter blindly believes every measurement, and the velocity (the
+            difference between two noisy measurements) jitters a lot: the prediction jumps from side
+            to side. With a very small β the velocity is smooth, but it is slow to notice a turn,
+            and the prediction points to where the bird <i>was going</i>. The project uses α = 0.7
+            and β = 0.4. This filter is the simplest version of the <b>Kalman filter</b>, which
+            picks α and β by itself at every step from how much it trusts the model and the sensor.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/perception/rastreador.ts"
+                  ><code>src/perception/rastreador.ts</code></a
+                >
+                and the sensor in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/perception/sensorAlcance.ts"
+                  ><code>sensorAlcance.ts</code></a
+                >
+                (5 m range and line of sight: a bird behind a wall is not seen). Decisions in
+                ADR-022.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="bussola">
+          <h3>Knowing only the direction: the compass</h3>
+          <p>
+            In the <a href="./fase6b.html">extra phase</a>, the drone does not know <i>where</i> the
+            goal is, only <i>which way</i>: a compass points to it without telling the distance,
+            like the signal from a lost phone. When the goal is less than 6 m away and in line of
+            sight, a marker reveals its exact position (ADR-027). The drone then aims at the
+            farthest reachable point along the direction and, if it gets stuck, explores the map's
+            frontiers (ADR-028). Details in
+            <a
+              href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase6b-direcao.md"
+              ><code>docs/fase6b-direcao.md</code></a
+            >.
+          </p>
+        </section>
+
+        <!-- ================================================================ PLANNING -->
+        <section id="planejamento">
+          <h2><span class="secao-num">6</span>Planning</h2>
+          <p>
+            The controller knows how to take the drone to a point. But if there is a wall between it
+            and the goal, going in a straight line means crashing. Planning answers "which way to
+            go": first a <b>path</b> that does not hit anything, then a <b>trajectory</b> (the path
+            with time, velocity and acceleration) that the drone can follow.
+          </p>
+        </section>
+
+        <section id="problema">
+          <h3>The problem: a point in a world of cubes</h3>
+          <div class="intuicao">
+            The world is already divided into <a href="#voxels">voxels</a>, so there is a finite
+            number of places the drone can be. One trick is missing: instead of planning for a drone
+            with a size, we <b>fatten the obstacles</b> by the safety margin and plan for a point.
+          </div>
+          <p>
+            This trick has a name: the <b>configuration space</b>, or
+            <a class="termo" href="#g-cspace">C-space</a>. If the point stays outside the fattened
+            obstacles, the real drone stays at least the margin away from any wall. In this project,
+            voxels are 0.5 m (ADR-014) and the margin is 0.15 m (ADR-016). In the demo below, the
+            "Margin" slider shows the inflation: the dark brown cells are the ones the planner
+            starts to avoid.
+          </p>
+        </section>
+
+        <section id="busca">
+          <h3>Graph search: from BFS to A*</h3>
+          <div class="intuicao">
+            Think of the grid as a map of cities (cells) connected by roads (the neighbors).
+            Searching is spreading out from the start until you find the goal. A* does this
+            cleverly: it always continues from the cell that <b>looks like</b> it is on the shortest
+            path, adding "how far I have come" to "how far there is left, at least".
+          </div>
+
+          <h4>Graph</h4>
+          <p>
+            A <b>graph</b> is a set of nodes connected by edges with a cost. Here, each free cell is
+            a node and each neighbor is an edge. In 2D, a cell has 8 neighbors (4 straight, cost 1,
+            and 4 diagonal, cost √2). In 3D there are 26 (ADR-015). Looking for a path is looking
+            for a sequence of edges from the start to the goal; the shortest one has the lowest
+            total cost.
+          </p>
+
+          <h4>First idea: expand in waves (BFS and Dijkstra)</h4>
+          <p>
+            Breadth-first search (BFS) first visits all the start's neighbors, then their neighbors,
+            and so on, like a ripple in a puddle. It finds the path with the fewest steps, but does
+            not handle different costs (a diagonal costs more). <b>Dijkstra</b>'s algorithm fixes
+            that: it keeps a queue sorted by g(n), the cost of the best known path to n, and always
+            expands the cheapest one. When it pops the goal from the queue, the path is optimal. The
+            problem: the wave grows equally in every direction, including away from the goal.
+          </p>
+
+          <h4>The A* idea: a guess that never exaggerates</h4>
+          <p>A* (Hart, Nilsson and Raphael, 1968) sorts the queue by</p>
+          <div class="eq">
+            $$f(n) = \underbrace{g(n)}_{\text{exact cost from the start to } n} +
+            \underbrace{h(n)}_{\text{estimate of what is left to the goal}}$$
+          </div>
+          <p>
+            With h = 0, it is Dijkstra. With a good h, the search is "pulled" toward the goal and
+            expands far fewer cells. The condition for the path to stay optimal is that h
+            <b>never overestimates</b> the real remaining cost (it is
+            <a class="termo" href="#g-admissivel">admissible</a>). Straight-line distance is
+            admissible (nothing is shorter than a straight line). On an 8-neighbor grid, the best
+            one is the <b>octile</b> distance: the exact cost of the obstacle-free path, moving
+            diagonally while possible and straight for the rest.
+          </p>
+          <div class="eq">
+            $$\operatorname{octile}(\Delta i, \Delta j) = \max - \min + \sqrt2\,\min, \qquad
+            \text{with } \max, \min \text{ of } |\Delta i|, |\Delta j|$$
+          </div>
+
+          <h4>The algorithm, in plain English</h4>
+          <ol>
+            <li>Put the start in the open list with g = 0.</li>
+            <li>
+              Take the cell with the lowest f out of the list. If it is the goal, you are done.
+            </li>
+            <li>
+              For each free neighbor: if g(current) + step cost is lower than the g the neighbor
+              had, write down the new g, write down "came from current" and put the neighbor in the
+              list.
+            </li>
+            <li>Go back to step 2. If the list runs empty, there is no path.</li>
+            <li>
+              At the end, follow the "came from" links from the goal back to the start and reverse.
+            </li>
+          </ol>
+
+          <div class="interativo" data-demo="aEstrela"></div>
+          <p class="legenda-fig">
+            Blue: expanded cells (taken out of the list). Yellow: the final path. A* is the core's
+            <code>aEstrela</code> function running on a single-layer grid.
+          </p>
+          <p>
+            Compare the three: Dijkstra expands almost the whole map; A* expands a band toward the
+            goal and finds the same cost. <b>Greedy search</b> only looks at h (it ignores how far
+            it has come): it is lightning fast in open space, but in the default maze it walks into
+            the "U" facing the goal, and the path that comes out is longer. It is not optimal
+            because it forgets g. With the margin at zero, the path grazes the corners; with a
+            margin, it keeps away.
+          </p>
+          <details class="nivel matematica">
+            <summary>
+              <span class="rotulo">math</span>Why A* finds the optimum, and why not to cut corners
+            </summary>
+            <div class="corpo">
+              <p>
+                If h is <b>consistent</b> (h(n) ≤ cost(n, m) + h(m) for every neighbor m, a
+                "triangle inequality"), the values of f along any path never decrease. So, when a
+                cell leaves the list, there is no cheaper path to it from outside, and when the goal
+                leaves, its g is optimal. The octile distance is consistent.
+              </p>
+              <p>
+                <b>Corner cutting</b>: moving diagonally between two occupied cells that touch at a
+                corner. A point would get through, the drone would not. The project only accepts a
+                diagonal step if all the cells "in between" are free; together with inflation, this
+                guarantees the whole <i>segment</i> is free, not just the centers (proof in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase3-planejamento.md"
+                  ><code>docs/fase3-planejamento.md</code></a
+                >).
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/planning/aEstrela.ts"
+                  ><code>src/planning/aEstrela.ts</code></a
+                >
+                (the loop above, with a binary heap in <code>heapMin.ts</code>),
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/planning/inflacao.ts"
+                  ><code>inflacao.ts</code></a
+                >
+                (C-space inflation) and the grid in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/gradeVoxels.ts"
+                  ><code>src/world/gradeVoxels.ts</code></a
+                >.
+              </p>
+            </div>
+          </details>
+          <div class="nas-fases">
+            In <a href="./fase3.html">Phase 3</a>, the 3D A* crosses a voxel maze and line of sight
+            removes unnecessary points from the path. In phases <a href="./fase5.html">5</a>,
+            <a href="./fase6.html">6</a> and <a href="./fase6b.html">extra</a>, it runs again
+            several times per second, whenever the map changes.
+          </div>
+        </section>
+
+        <section id="rrt">
+          <h3>RRT and RRT*: planning by sampling</h3>
+          <div class="intuicao">
+            Instead of dividing the world into cells, <b>RRT</b> grows a tree from the start by
+            sampling points: it picks a random spot, takes the nearest branch and stretches it a
+            little toward that spot, if it does not hit anything. The tree spreads through free
+            space on its own. <b>RRT*</b> does the same, but with every new point it "rearranges"
+            the neighboring branches to shorten paths, and over time the path tends toward the
+            shortest.
+          </div>
+          <h4>RRT in four steps</h4>
+          <ol>
+            <li>
+              Sample a point q<sub>rand</sub> (5% of the time, the goal itself, to pull the tree).
+            </li>
+            <li>Find the tree node nearest to it, q<sub>near</sub>.</li>
+            <li>
+              Move from q<sub>near</sub> toward q<sub>rand</sub> by at most one step η: that is
+              q<sub>new</sub>.
+            </li>
+            <li>
+              If the segment q<sub>near</sub> → q<sub>new</sub> is free, q<sub>new</sub> joins the
+              tree as a child of q<sub>near</sub>.
+            </li>
+          </ol>
+          <p>
+            Why it works: random points land more often in large empty regions, and the node closest
+            to them is on the tree's "edge". The tree is pushed toward what it has not explored yet
+            (hence the name, <i>Rapidly-exploring Random Tree</i>). It finds a path quickly, even in
+            huge, high-dimensional spaces, but the path is crooked and does not improve over time.
+          </p>
+          <h4>What RRT* adds</h4>
+          <ul>
+            <li>
+              <b>Choose the best parent:</b> among the nodes within a radius r of q<sub>new</sub>,
+              connect q<sub>new</sub> to the one giving the lowest total cost from the start, not to
+              the nearest one.
+            </li>
+            <li>
+              <b>Rewire:</b> for each neighbor, if going through q<sub>new</sub> makes its path
+              shorter, change its parent to q<sub>new</sub>.
+            </li>
+          </ul>
+          <p>
+            The radius shrinks as the tree grows (r ∝ √(ln n / n) in 2D), which keeps the cost per
+            iteration low. Karaman and Frazzoli (2011) proved that, with enough samples, the cost
+            converges to the optimum.
+          </p>
+          <div class="interativo" data-demo="rrt"></div>
+          <p class="legenda-fig">
+            Blue: the tree. Yellow: the best path to the red circle. Below, the cost of the best
+            path at each sample. Code in <code>src/planning/rrt.ts</code>, with a seeded RNG (same
+            seed, same tree).
+          </p>
+          <p>
+            Compare: in RRT the cost drops in steps and then stops; in RRT* it keeps going down and
+            the tree turns into a "fan" of straight lines coming out of the start. The narrow
+            passage button shows the weak spot of both: the chance of sampling a point inside a thin
+            gap is small, and the tree takes a long time to find the passage.
+          </p>
+          <h4>Why the project uses A* and not RRT*</h4>
+          <p>
+            For a drone inside buildings, with a 0.5 m voxel map, grid A* is
+            <b>deterministic</b> (same map, same path, easy to debug and test), optimal on the grid
+            and fast enough to replan several times per second. RRT* shines when the space is large
+            and continuous, or has many dimensions (a robot arm with 7 joints, where a grid would be
+            impossible). The decision is recorded in ADR-015, and RRT* is here to compare the two
+            families.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/planning/rrt.ts"
+                  ><code>src/planning/rrt.ts</code></a
+                >
+                (class <code>PlanejadorRRT</code>, with the Liang–Barsky segment × rectangle
+                collision test). The tests in <code>tests/planning/rrt.test.ts</code> check that the
+                path is free, that the RRT* cost never gets worse and ends below RRT's, and that the
+                cost stored in each node matches the sum of the edges after rewiring.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="trajetoria">
+          <h3>From path to trajectory: minimum snap</h3>
+          <div class="intuicao">
+            A* returns a jagged line. To follow a corner, the drone would have to stop, turn and
+            accelerate again. A <b>trajectory</b> is a smooth curve with time: at each instant,
+            where to be, at what velocity and acceleration. <b>Minimum snap</b> picks, among all
+            curves that pass through the points, the one that asks the least change from the motors.
+          </div>
+          <h4>Why "snap"</h4>
+          <p>
+            The derivatives of position have names: velocity, acceleration, <b>jerk</b> (3rd) and
+            <b>snap</b> (4th). On a drone, each one corresponds to something physical:
+          </p>
+          <table>
+            <tr>
+              <th>Derivative</th>
+              <th>On the drone</th>
+            </tr>
+            <tr>
+              <td>acceleration</td>
+              <td>tilt and thrust (we saw it in control: to accelerate, it tilts)</td>
+            </tr>
+            <tr>
+              <td>jerk</td>
+              <td>angular velocity (how fast it changes its tilt)</td>
+            </tr>
+            <tr>
+              <td>snap</td>
+              <td>angular acceleration, that is, torque, that is, the difference between motors</td>
+            </tr>
+          </table>
+          <p>Minimizing snap asks for a curve in which the motors change as little as possible:</p>
+          <div class="eq">
+            $$\min_{\mathbf p(t)} \; J = \int_0^{T} \big\lVert \mathbf p^{(4)}(t) \big\rVert^2 \,
+            dt$$
+          </div>
+          <p>Mellinger and Kumar (2011) showed that this works very well for quadrotors.</p>
+          <h4>How it is computed</h4>
+          <p>
+            Calculus of variations shows that the optimal curve between two points is a degree-7
+            polynomial in time. With several points, it is one degree-7 polynomial per segment,
+            glued together so that position, velocity, acceleration and up to the 6th derivative are
+            continuous at the middle points. Each segment has 8 coefficients, and the conditions
+            (pass through the points, start and end at rest, continuous derivatives) give exactly
+            one equation per coefficient. Solving the trajectory is <b>solving a linear system</b>,
+            with no optimizer.
+          </p>
+          <p>
+            One ingredient is missing: <b>how much time</b> to give each segment. Too little time,
+            and the curve demands impossible velocities and accelerations; too much, and the flight
+            is slow. Stretching all the times by k does not change the shape of the curve, it only
+            divides the velocity by k and the acceleration by k². The project uses that to fit the
+            trajectory within the limits (3 m/s, 5 m/s², ADR-018).
+          </p>
+          <div class="interativo" data-demo="snap"></div>
+          <p class="legenda-fig">
+            Dashed: the straight lines between the points (what A* delivers). Blue: the core's
+            trajectory (<code>gerarTrajetoria</code>). Below, velocity and acceleration over time;
+            the dashed lines are the limits. With the scale at ×1, the times are the ones the
+            simulator picks (<code>trajetoriaNosLimites</code>), touching the tightest limit.
+          </p>
+          <p>
+            Compare with "straight lines, stopping at points" (the Phase 3 mode): the velocity drops
+            to zero at every corner, and the flight takes longer. With "too little time", the same
+            curve breaks the limits. In the zigzag, the trajectory swings outward at the corners: in
+            Phase 4, when that swing would hit a wall, an extra point is inserted in the middle of
+            the segment to pull the curve back.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">math</span>Counting the equations</summary>
+            <div class="corpo">
+              <p>For M segments of degree 7 (8 coefficients each, 8M unknowns):</p>
+              <table>
+                <tr>
+                  <th>Where</th>
+                  <th>Equations</th>
+                  <th>How many</th>
+                </tr>
+                <tr>
+                  <td>start</td>
+                  <td>position; velocity = acceleration = jerk = 0</td>
+                  <td>4</td>
+                </tr>
+                <tr>
+                  <td>goal</td>
+                  <td>same</td>
+                  <td>4</td>
+                </tr>
+                <tr>
+                  <td>each middle point</td>
+                  <td>position on both sides + continuity of the 1st to 6th derivatives</td>
+                  <td>8 × (M − 1)</td>
+                </tr>
+                <tr>
+                  <td><b>total</b></td>
+                  <td></td>
+                  <td><b>8M</b></td>
+                </tr>
+              </table>
+              <p>With a single segment, the solution has a closed form (with τ = t/T):</p>
+              <div class="eq">
+                $$\begin{aligned} \text{minimum snap:}\quad &amp; \mathbf p(\tau) = \mathbf p_0 +
+                (\mathbf p_1 - \mathbf p_0)\,(35\tau^4 - 84\tau^5 + 70\tau^6 - 20\tau^7)\\
+                \text{minimum jerk:}\quad &amp; \mathbf p(\tau) = \mathbf p_0 + (\mathbf p_1 -
+                \mathbf p_0)\,(10\tau^3 - 15\tau^4 + 6\tau^5) \end{aligned}$$
+              </div>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/planning/trajetoria.ts"
+                  ><code>src/planning/trajetoria.ts</code></a
+                >
+                (builds and solves the system), <code>limitesTrajetoria.ts</code> (time allocation)
+                and <code>trajetoriaSegura.ts</code> (the collision fix). Full explanation in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase4-trajetoria.md"
+                  ><code>docs/fase4-trajetoria.md</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================ SIMULATION -->
+        <section id="simulacao">
+          <h2><span class="secao-num">7</span>Simulation</h2>
+          <p>
+            Now we have all the pieces. The simulation is the loop that ties them together and moves
+            time forward, with two requirements: the same flight must always give the same result,
+            and the result must not depend on the computer it runs on.
+          </p>
+        </section>
+
+        <section id="laco">
+          <h3>The loop: what runs when</h3>
+          <p>
+            Each part runs at its own rate, as on a real drone. Everything is counted in physics
+            steps: at every 2 ms step, whatever is due runs.
+          </p>
+          <table>
+            <tr>
+              <th>What</th>
+              <th>Rate</th>
+              <th>Why</th>
+            </tr>
+            <tr>
+              <td>Physics (RK4) and angular-rate loop</td>
+              <td>500 Hz</td>
+              <td>the motor responds in ~20 ms; the step has to be much smaller</td>
+            </tr>
+            <tr>
+              <td>Attitude loop</td>
+              <td>250 Hz</td>
+              <td>every 2 steps</td>
+            </tr>
+            <tr>
+              <td>Position and velocity loop</td>
+              <td>100 Hz</td>
+              <td>every 5 steps</td>
+            </tr>
+            <tr>
+              <td>Moving-obstacle sensor</td>
+              <td>20 Hz</td>
+              <td>like a real sensor</td>
+            </tr>
+            <tr>
+              <td>LIDAR and occupancy map</td>
+              <td>10 Hz</td>
+              <td>one LIDAR revolution</td>
+            </tr>
+            <tr>
+              <td>Planner (A* + trajectory)</td>
+              <td>when needed</td>
+              <td>when the map changes or the trajectory becomes dangerous</td>
+            </tr>
+            <tr>
+              <td>Screen</td>
+              <td>whatever the browser gives</td>
+              <td>it only draws; it changes nothing in the simulation</td>
+            </tr>
+          </table>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/sim/simulador3d.ts"
+                  ><code>src/sim/simulador3d.ts</code></a
+                >
+                (physics and control) and the episodes that bring together sensors and planner, such
+                as
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/sim/episodioExploracao.ts"
+                  ><code>episodioExploracao.ts</code></a
+                >
+                (Phase 6).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="passo-fixo">
+          <h3>Fixed step: the screen does not rule the physics</h3>
+          <div class="intuicao">
+            The browser draws when it can: 60 times per second on one computer, 144 on another, 20
+            on a tired phone, and almost never in a hidden tab. If the physics advanced "one step
+            per frame", the flight would change from computer to computer, and on a slow computer it
+            could even blow up. The solution is to separate the two clocks: the physics always
+            advances in fixed 2 ms steps, and each frame runs as many steps as fit in the time that
+            has passed.
+          </div>
+          <div class="interativo" data-demo="passoFixo"></div>
+          <p class="legenda-fig">
+            The simulated drone's angle loop, both ways. The fixed step uses the
+            <code>Acumulador</code> (accumulator) from <code>src/sim/relogio.ts</code>.
+          </p>
+          <p>
+            The accumulator keeps the leftover time ("1.3 ms short of the next step") for the next
+            frame. And if a frame takes too long (the tab came back from the background after a
+            minute), it accepts at most 0.1 s per frame: the simulation falls slightly behind
+            instead of trying to catch up a whole minute of physics at once and freezing everything.
+            The technique is described in <i>Fix Your Timestep!</i> (G. Fiedler).
+          </p>
+        </section>
+
+        <section id="determinismo">
+          <h3>Determinism: same seed, same flight</h3>
+          <p>
+            Everything "random" in the simulator (the forest, the birds, the LIDAR noise) comes from
+            a pseudo-random number generator with a <b>seed</b>: a formula that, from a starting
+            number, always produces the same sequence. The browser's <code>Math.random</code> is
+            banned from the core by the linter. This way, a failure seen on screen can be reproduced
+            exactly, turned into a test and debugged.
+          </p>
+          <p>
+            Another rule helps here: the core (physics, control, world, perception, planning,
+            simulation) is pure TypeScript, with no screen and no Three.js (ADR-004). That is why
+            the 270+ tests run in Node, without a browser, and whole flights can be simulated faster
+            than real time to compare planners.
+          </p>
+          <p>
+            An important simplification: the drone knows its own state <b>perfectly</b> (exact
+            position, velocity and attitude, decision D10). A real drone would have to
+            <i>estimate</i> it by combining an IMU, a camera or GPS, usually with a Kalman filter.
+            That part was left out of scope.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/core/rng.ts"
+                  ><code>src/core/rng.ts</code></a
+                >
+                (the mulberry32 generator, 10 lines) and the core rules in
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/eslint.config.js"
+                  ><code>eslint.config.js</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================ RENDERING AND UI -->
+        <section id="render">
+          <h2><span class="secao-num">8</span>Rendering and interface</h2>
+          <p>
+            The flight's last stop is the screen. Nothing here changes what the drone does:
+            rendering only reads the state and draws it. That is why it can be swapped out entirely
+            without touching the core.
+          </p>
+        </section>
+
+        <section id="threejs">
+          <h3>How Three.js draws</h3>
+          <div class="intuicao">
+            The graphics card only knows how to draw triangles, very fast. <b>WebGL</b> is the
+            browser's door to it, and it is laborious to use directly. <b>Three.js</b> is a library
+            that organizes the scene into objects: you build a "model" with a camera, lights and
+            objects, and it translates everything into triangles for the graphics card, 60 times per
+            second.
+          </div>
+          <p>The pieces of a scene:</p>
+          <ul>
+            <li>
+              <b>Scene</b>: the model, a tree of objects. Moving a group moves everything inside it
+              (the drone is a group with a body, arms and propellers).
+            </li>
+            <li>
+              <b>Camera</b>: where we look from. The perspective one mimics an eye (what is far away
+              looks small); the orthographic one has no perspective, like a floor plan.
+            </li>
+            <li>
+              <b>Mesh</b> = <b>Geometry</b> (the shape, in triangles) + <b>Material</b> (how the
+              surface reacts to light).
+            </li>
+            <li>
+              <b>Light</b>: ambient light lights everything equally; directional light is like the
+              sun and creates shading.
+            </li>
+            <li>
+              <b>Renderer</b>: turns scene + camera into an image on the
+              <code>&lt;canvas&gt;</code>. It is called every frame by the browser's
+              <code>requestAnimationFrame</code>.
+            </li>
+          </ul>
+          <div class="interativo" data-demo="three"></div>
+          <p class="legenda-fig">
+            A minimal scene with the project's drone model. Drag to orbit the camera.
+          </p>
+        </section>
+
+        <section id="y-para-cima">
+          <h3>From ENU to "y up"</h3>
+          <p>
+            The core uses ENU, with z up. Three.js, like almost every graphics engine, uses
+            <b>y up</b>. Converting is a −90° rotation about x:
+          </p>
+          <div class="eq">
+            $$(x, y, z)_\text{Three} = (x_\text{ENU},\ z_\text{ENU},\ -y_\text{ENU})$$
+          </div>
+          <p>
+            For quaternions, the same axis swap applies to the vector part: \((w, x, y,
+            z)_\text{ENU} \mapsto (w,\ x,\ z,\ -y)_\text{Three}\). The project's rule is that this
+            conversion lives in one place only, <code>src/render/enuParaThree.ts</code>. Nothing
+            outside <code>src/render/</code> knows that "y up" exists. The 💥 button in the demo
+            above shows what happens when someone forgets the conversion.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">code</span>Where it lives</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/render/enuParaThree.ts"
+                  ><code>src/render/enuParaThree.ts</code></a
+                >
+                (tested in <code>tests/render/enuParaThree.test.ts</code>), the drone model in
+                <code>modeloDrone.ts</code> and the scene for phases 2 to 6 in
+                <code>cena3d.ts</code>.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="ferramentas">
+          <h3>The tools</h3>
+          <table>
+            <tr>
+              <th>Tool</th>
+              <th>What for</th>
+            </tr>
+            <tr>
+              <td><b>TypeScript</b></td>
+              <td>
+                JavaScript with types. Strict mode catches mistakes like adding a vector to a number
+                or forgetting that an index may be out of bounds, before running anything.
+              </td>
+            </tr>
+            <tr>
+              <td><b>Vite</b></td>
+              <td>
+                Development server (save the file, the page refreshes) and bundler: it packs each
+                page's files into a small bundle to publish. The project has one page per phase.
+              </td>
+            </tr>
+            <tr>
+              <td><b>Vitest</b></td>
+              <td>The tests. They run the core in Node, without a browser.</td>
+            </tr>
+            <tr>
+              <td><b>ESLint</b> and <b>Prettier</b></td>
+              <td>
+                Rules and formatting. ESLint also makes sure the core does not import Three.js or
+                use the DOM or <code>Math.random</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><b>lil-gui</b></td>
+              <td>The phases' control panels (sliders, checkboxes, buttons) in a few lines.</td>
+            </tr>
+            <tr>
+              <td><b>uPlot</b></td>
+              <td>Real-time telemetry charts, light enough to update every frame.</td>
+            </tr>
+            <tr>
+              <td><b>Canvas 2D</b></td>
+              <td>The browser's built-in 2D drawing: Phase 1 and the demos on this page.</td>
+            </tr>
+            <tr>
+              <td><b>KaTeX</b></td>
+              <td>The equations on this page, written in LaTeX.</td>
+            </tr>
+            <tr>
+              <td><b>GitHub Actions</b> and <b>Pages</b></td>
+              <td>
+                On every push, runs lint, tests and build; if everything passes on
+                <code>main</code>, it publishes the site.
+              </td>
+            </tr>
+          </table>
+        </section>
+
+        <!-- ================================================================ GLOSSARY -->
+        <section id="glossario">
+          <h2>Glossary</h2>
+          <dl class="glossario">
+            <dt id="g-acumulador">Accumulator (fixed step)</dt>
+            <dd>
+              Keeps the real time that has passed and runs as many fixed physics steps as fit. See
+              <a href="#passo-fixo">fixed step</a>.
+            </dd>
+            <dt id="g-admissivel">Admissible / consistent heuristic</dt>
+            <dd>
+              Admissible: never overestimates the remaining cost. Consistent: on top of that, it
+              respects the triangle inequality between neighbors. With either one (with the
+              consistent one, without reopening cells), A* finds the optimal path.
+            </dd>
+            <dt id="g-filtro-ab">α-β filter</dt>
+            <dd>
+              Estimates position and velocity from noisy position measurements, with two fixed
+              gains. A simple cousin of the Kalman filter.
+            </dd>
+            <dt id="g-antiwindup">Anti-windup</dt>
+            <dd>
+              Stopping the PID integrator from accumulating while the output is saturated. See
+              <a href="#pid">PID</a>.
+            </dd>
+            <dt id="g-cascata">Cascade</dt>
+            <dd>
+              Stacked controllers: the outer one's output is the reference for the inner one, which
+              is faster. See <a href="#cascata">cascade</a>.
+            </dd>
+            <dt id="g-cspace">C-space (configuration space)</dt>
+            <dd>
+              The space of all the robot's poses. Here, in practice, the map with the obstacles
+              fattened by the margin, where the drone becomes a point.
+            </dd>
+            <dt id="g-cw">CW / CCW</dt>
+            <dd>
+              Clockwise / counterclockwise, seen from above. CCW propellers push the body in the CW
+              direction, and vice versa.
+            </dd>
+            <dt id="g-planicidade">Differential flatness</dt>
+            <dd>
+              A property of the quadrotor: knowing the position and yaw over time (and their
+              derivatives), you can compute the whole state and the commands. It is what makes
+              feedforward possible.
+            </dd>
+            <dt id="g-dof">DOF (degrees of freedom)</dt>
+            <dd>
+              How many independent numbers describe the pose. A rigid body in space has 6: three for
+              position and three for orientation.
+            </dd>
+            <dt id="g-enu">ENU</dt>
+            <dd>East-North-Up: the project's world frame. x east, y north, z up.</dd>
+            <dt id="g-euler">Euler angles</dt>
+            <dd>
+              Roll φ, pitch θ and yaw ψ. In this project, only for display and for manual input.
+            </dd>
+            <dt id="g-feedforward">Feedforward</dt>
+            <dd>
+              The part of the command computed in advance (from the trajectory), without waiting for
+              an error to appear. It complements feedback.
+            </dd>
+            <dt id="g-flu">FLU</dt>
+            <dd>
+              Front-Left-Up: the body frame. x front, y left, z up. Positive pitch lowers the nose;
+              positive yaw turns left.
+            </dd>
+            <dt id="g-gimbal">Gimbal lock</dt>
+            <dd>
+              Loss of one degree of freedom in Euler angles when pitch reaches ±90°. See
+              <a href="#rotacoes">rotations</a>.
+            </dd>
+            <dt id="g-hamilton">Hamilton (convention)</dt>
+            <dd>
+              The quaternion convention with i·j = k and q = (w, x, y, z). The other one, JPL,
+              reverses the order of multiplication.
+            </dd>
+            <dt id="g-snap">Jerk and snap</dt>
+            <dd>
+              3rd and 4th derivatives of position. On a drone, tied to angular velocity and torque.
+            </dd>
+            <dt id="g-lidar">LIDAR</dt>
+            <dd>
+              A sensor that measures distances by timing laser pulses. See
+              <a href="#lidar">LIDAR</a>.
+            </dd>
+            <dt id="g-logodds">Log-odds</dt>
+            <dd>
+              L = ln(p/(1 − p)). With it, gathering evidence in an occupancy map becomes a sum.
+            </dd>
+            <dt id="g-mixer">Mixer</dt>
+            <dd>
+              Converts (total thrust, τx, τy, τz) into each motor's thrust, respecting the limits.
+            </dd>
+            <dt id="g-integrador">Numerical integrator</dt>
+            <dd>
+              A method to advance the state in time from its derivative: Euler, semi-implicit Euler,
+              RK4.
+            </dd>
+            <dt id="g-mapa-ocupacao">Occupancy map</dt>
+            <dd>
+              A grid in which each cell stores the belief that it is occupied, built from the
+              measurements. It is the "belief map" the planner reads.
+            </dd>
+            <dt id="g-octil">Octile distance</dt>
+            <dd>
+              The cost of the shortest path on an obstacle-free 8-neighbor grid: diagonals cost √2,
+              straight steps 1.
+            </dd>
+            <dt id="g-sobressinal">Overshoot</dt>
+            <dd>How far the response goes past the target before settling, in % of the step.</dd>
+            <dt id="g-pid">PID</dt>
+            <dd>Proportional-integral-derivative controller. See <a href="#pid">PID</a>.</dd>
+            <dt id="g-portugues">Portuguese names in the code</dt>
+            <dd>
+              The code and docs are in Portuguese. Common words: <code>empuxo</code> thrust,
+              <code>torque</code> torque, <code>quaternio</code> quaternion,
+              <code>girar</code> rotate, <code>derivada</code> derivative,
+              <code>atualizar</code> update, <code>erro</code> error, <code>passo</code> step,
+              <code>grade</code> grid, <code>mapa</code> map, <code>caminho</code> path,
+              <code>trajetoria</code> trajectory, <code>planejador</code> planner,
+              <code>rastreador</code> tracker, <code>cenario</code> scenario,
+              <code>mundo</code> world, <code>relogio</code> clock, <code>cena</code> scene.
+            </dd>
+            <dt id="g-raycasting">Raycasting</dt>
+            <dd>
+              Finding where a ray hits first. On the grid, done face by face (Amanatides and Woo).
+            </dd>
+            <dt id="g-rrt">RRT / RRT*</dt>
+            <dd>
+              Sampling-based planners that grow a tree by drawing random points. RRT* rewires the
+              tree and converges to the optimal path.
+            </dd>
+            <dt id="g-saturacao">Saturation</dt>
+            <dd>
+              When a command exceeds what the actuator can do (a motor cannot go below 0 or above
+              its maximum) and gets clipped.
+            </dd>
+            <dt id="g-seed">Seed</dt>
+            <dd>
+              The starting number of a pseudo-random generator. Same seed, same sequence, same
+              flight.
+            </dd>
+            <dt id="g-threejs">Three.js / WebGL</dt>
+            <dd>
+              WebGL is the browser's interface to the graphics card; Three.js organizes scene,
+              camera, lights and meshes on top of it.
+            </dd>
+            <dt id="g-empuxo">Thrust</dt>
+            <dd>
+              The force a propeller makes by pushing air, always along the body's "up". f =
+              k<sub>F</sub>·Ω².
+            </dd>
+            <dt id="g-subatuado">Underactuated</dt>
+            <dd>
+              Having fewer inputs than degrees of freedom. The quadrotor has 4 motors for 6 DOF: it
+              cannot accelerate sideways without tilting.
+            </dd>
+            <dt id="g-quaternio">Unit quaternion</dt>
+            <dd>
+              Four numbers (w, x, y, z) with norm 1 that represent a rotation: w = cos(θ/2), (x, y,
+              z) = sin(θ/2)·axis.
+            </dd>
+            <dt id="g-voxel">Voxel</dt>
+            <dd>
+              A "3D pixel": a cube of the grid that divides the world, free or occupied. In this
+              project, 0.5 m on a side.
+            </dd>
+            <dt id="g-waypoint">Waypoint</dt>
+            <dd>
+              A point to pass through. A* delivers a list of them; the trajectory passes through
+              all.
+            </dd>
+          </dl>
+        </section>
+
+        <section id="referencias">
+          <h2>References</h2>
+          <p>To go further, in the order they appear on this page:</p>
+          <ul>
+            <li>
+              J. Solà, <i>Quaternion kinematics for the error-state Kalman filter</i> (2017).
+              Quaternions and conventions, free.
+            </li>
+            <li>
+              R. W. Beard, <i>Quadrotor Dynamics and Control</i> (lecture notes, BYU, 2008). The
+              drone model, step by step.
+            </li>
+            <li>
+              Coursera, <i>Robotics: Aerial Robotics</i> (UPenn, V. Kumar). Quadrotor dynamics,
+              control and trajectories.
+            </li>
+            <li>
+              K. J. Åström and R. M. Murray, <i>Feedback Systems</i> (free online). Feedback and
+              PID, at a gentle pace.
+            </li>
+            <li>
+              PX4 documentation: control architecture and mixer. A real system to compare with.
+            </li>
+            <li>
+              Red Blob Games, <i>Introduction to A*</i> (redblobgames.com). The best visual
+              explanation of graph search.
+            </li>
+            <li>Hart, Nilsson and Raphael (1968), the original A* paper.</li>
+            <li>
+              S. LaValle, <i>Planning Algorithms</i> (free online). RRT and configuration space.
+            </li>
+            <li>
+              Karaman and Frazzoli (2011),
+              <i>Sampling-based Algorithms for Optimal Motion Planning</i> (RRT*).
+            </li>
+            <li>
+              Mellinger and Kumar (2011),
+              <i>Minimum Snap Trajectory Generation and Control for Quadrotors</i>.
+            </li>
+            <li>
+              Richter, Bry and Roy (2016),
+              <i
+                >Polynomial Trajectory Planning for Aggressive Quadrotor Flight in Dense Indoor
+                Environments</i
+              >.
+            </li>
+          </ul>
+          <p class="nota">
+            The project's full scope (in Portuguese) is in
+            <a href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/escopo.md"
+              ><code>docs/escopo.md</code></a
+            >.
+          </p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./src/ui/conceitos/main.ts"></script>
+  </body>
+</html>
