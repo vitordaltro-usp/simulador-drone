@@ -1,0 +1,1684 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Conceitos do zero · Simulador de Drone</title>
+    <meta
+      name="description"
+      content="Os conceitos por trás do simulador de drone autônomo, explicados do zero e com interativos."
+    />
+  </head>
+  <body class="conceitos">
+    <div class="pagina">
+      <nav id="indice" aria-label="Índice">
+        <a class="titulo" href="#topo">Conceitos do zero</a>
+        <ol>
+          <li><a href="#voo">O voo que vamos seguir</a></li>
+          <li><a href="#mapa">Mapa de pré-requisitos</a></li>
+          <li>
+            <a href="#matematica">1. Matemática</a>
+            <ol>
+              <li><a href="#referenciais">Vetores e referenciais</a></li>
+              <li><a href="#rotacoes">Rotações e Euler</a></li>
+              <li><a href="#quaternios">Quatérnios</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#fisica">2. Física</a>
+            <ol>
+              <li><a href="#como-voa">Como um drone voa</a></li>
+              <li><a href="#mixer">Quatro motores, quatro comandos</a></li>
+              <li><a href="#newton-euler">Newton–Euler</a></li>
+              <li><a href="#integracao">Integração numérica</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#controle">3. Controle</a>
+            <ol>
+              <li><a href="#realimentacao">Realimentação</a></li>
+              <li><a href="#pid">PID do zero</a></li>
+              <li><a href="#cascata">Controle em cascata</a></li>
+              <li><a href="#controle-3d">Em 3D</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#planejamento">4. Planejamento</a>
+            <ol>
+              <li><a href="#problema">O problema</a></li>
+              <li><a href="#busca">Busca em grafos e A*</a></li>
+              <li><a href="#rrt">RRT e RRT*</a></li>
+              <li><a href="#trajetoria">Minimum snap</a></li>
+            </ol>
+          </li>
+          <li><span class="embreve">5. Percepção (em breve)</span></li>
+          <li><span class="embreve">6. Mundo (em breve)</span></li>
+          <li><span class="embreve">7. Simulação (em breve)</span></li>
+          <li><span class="embreve">8. Render e UI (em breve)</span></li>
+          <li><a href="#glossario">Glossário</a></li>
+          <li><a href="#referencias">Referências</a></li>
+          <li><a href="./index.html">← Voltar às fases</a></li>
+        </ol>
+      </nav>
+
+      <main id="topo">
+        <h1>Conceitos do zero</h1>
+        <p class="subtitulo">
+          Tudo o que faz o drone deste simulador voar sozinho, explicado a partir do básico, com
+          interativos que rodam o mesmo código do simulador.
+        </p>
+
+        <div class="caixa">
+          <p style="margin-top: 0">
+            <b>Como ler.</b> Cada tópico tem três níveis. A <b>intuição</b> vem sempre aberta: uma
+            ideia em poucas frases e, quando faz sentido, um interativo. Depois vêm
+            <b>a matemática</b> e <b>o código</b>, fechados: abra só se quiser ir mais fundo. O
+            código linka o arquivo de verdade no repositório.
+          </p>
+          <p>
+            Os botões <b>💥 vermelhos</b> mostram o erro clássico de cada assunto (o integrador que
+            explode, o ganho que oscila, o planejador que se perde). Errar de propósito ensina
+            muito.
+          </p>
+          <p style="margin-bottom: 0">
+            Esta é a primeira leva: <b>matemática, física, controle e planejamento</b>. Percepção,
+            mundo, simulação e render vêm na segunda. Os detalhes de cada fase continuam nos
+            documentos em
+            <a href="https://github.com/vitordaltro-usp/simulador-drone/tree/main/docs"
+              ><code>docs/</code></a
+            >
+            e nas decisões (<a
+              href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/decisoes.md"
+              >ADRs</a
+            >); esta página explica e aponta para eles.
+          </p>
+        </div>
+
+        <section id="voo">
+          <h2>O voo que vamos seguir</h2>
+          <p>
+            Imagine o voo da <a href="./fase6.html">Fase 6</a>: o drone decola num lugar que nunca
+            viu, com um destino a 20 metros, e precisa chegar sem bater. Em cada instante, sete
+            coisas acontecem em sequência, e cada seção desta página é uma parada desse voo.
+          </p>
+          <div class="diagrama" aria-label="Fluxo do voo">
+            <svg viewBox="0 0 1000 200" width="1000" role="img">
+              <defs>
+                <marker
+                  id="seta"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto"
+                >
+                  <path d="M0,0 L10,5 L0,10 z" fill="#5b6470" />
+                </marker>
+              </defs>
+              <style>
+                .b {
+                  fill: #151b23;
+                  stroke: #262d36;
+                  stroke-width: 1.5;
+                  rx: 10;
+                }
+                .t {
+                  fill: #e6e8eb;
+                  font:
+                    600 14px system-ui,
+                    sans-serif;
+                  text-anchor: middle;
+                }
+                .s {
+                  fill: #9ba1a6;
+                  font:
+                    12px system-ui,
+                    sans-serif;
+                  text-anchor: middle;
+                }
+                .l {
+                  stroke: #5b6470;
+                  stroke-width: 1.5;
+                  marker-end: url(#seta);
+                  fill: none;
+                }
+                .fut {
+                  opacity: 0.55;
+                }
+              </style>
+              <g class="fut">
+                <rect class="b" x="10" y="30" width="120" height="70" />
+                <text class="t" x="70" y="58">Percepção</text>
+                <text class="s" x="70" y="78">LIDAR vê paredes</text>
+              </g>
+              <g class="fut">
+                <rect class="b" x="150" y="30" width="120" height="70" />
+                <text class="t" x="210" y="58">Mundo</text>
+                <text class="s" x="210" y="78">vira mapa de voxels</text>
+              </g>
+              <a href="#busca">
+                <rect class="b" x="290" y="30" width="120" height="70" />
+                <text class="t" x="350" y="58">Planejamento</text>
+                <text class="s" x="350" y="78">A* acha o caminho</text>
+              </a>
+              <a href="#trajetoria">
+                <rect class="b" x="430" y="30" width="120" height="70" />
+                <text class="t" x="490" y="58">Trajetória</text>
+                <text class="s" x="490" y="78">minimum snap suaviza</text>
+              </a>
+              <a href="#cascata">
+                <rect class="b" x="570" y="30" width="120" height="70" />
+                <text class="t" x="630" y="58">Controle</text>
+                <text class="s" x="630" y="78">cascata + mixer</text>
+              </a>
+              <a href="#como-voa">
+                <rect class="b" x="710" y="30" width="120" height="70" />
+                <text class="t" x="770" y="58">Física</text>
+                <text class="s" x="770" y="78">motores, Newton, RK4</text>
+              </a>
+              <g class="fut">
+                <rect class="b" x="850" y="30" width="140" height="70" />
+                <text class="t" x="920" y="58">Render e UI</text>
+                <text class="s" x="920" y="78">Three.js desenha</text>
+              </g>
+              <path class="l" d="M130,65 H148" />
+              <path class="l" d="M270,65 H288" />
+              <path class="l" d="M410,65 H428" />
+              <path class="l" d="M550,65 H568" />
+              <path class="l" d="M690,65 H708" />
+              <path class="l" d="M830,65 H848" />
+              <path class="l" d="M770,100 V150 H70 V102" />
+              <text class="s" x="420" y="168">
+                o drone se moveu: o LIDAR vê de um lugar novo e tudo se repete (o simulador roda a
+                física 500 vezes por segundo)
+              </text>
+              <text class="s" x="500" y="196">Caixas apagadas: seções da segunda leva.</text>
+            </svg>
+          </div>
+          <p>
+            Lendo da esquerda para a direita: o <b>LIDAR</b> lança raios e mede a que distância eles
+            batem; isso vira um <b>mapa</b> de cubinhos (voxels) livres ou ocupados; o
+            <b>A*</b> procura nesse mapa o caminho mais curto até o destino; o
+            <b>minimum snap</b> transforma a linha quebrada do A* numa curva suave que o drone
+            consegue seguir rápido; o <b>controle</b> compara onde o drone está com onde deveria
+            estar e decide quanto girar cada motor; a <b>física</b> calcula como o drone se move com
+            esses motores; e o <b>render</b> desenha tudo na tela.
+          </p>
+          <p>
+            Vamos fazer o caminho ao contrário do voo: primeiro a matemática que todo mundo usa,
+            depois a física (o que o drone é), o controle (como ele se mantém no ar) e o
+            planejamento (para onde ele vai).
+          </p>
+        </section>
+
+        <section id="mapa">
+          <h2>Mapa de pré-requisitos</h2>
+          <p>
+            Quem depende de quem. Se um assunto parecer difícil, olhe para as setas que chegam nele.
+          </p>
+          <div class="diagrama">
+            <svg viewBox="0 0 900 300" width="900" role="img" aria-label="Mapa de pré-requisitos">
+              <style>
+                .n rect {
+                  fill: #151b23;
+                  stroke: #262d36;
+                  stroke-width: 1.5;
+                }
+                .n text {
+                  fill: #e6e8eb;
+                  font:
+                    13px system-ui,
+                    sans-serif;
+                  text-anchor: middle;
+                }
+                .n:hover rect {
+                  stroke: #00a2c7;
+                }
+                .a {
+                  stroke: #3a4450;
+                  stroke-width: 1.5;
+                  fill: none;
+                  marker-end: url(#seta2);
+                }
+              </style>
+              <defs>
+                <marker
+                  id="seta2"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto"
+                >
+                  <path d="M0,0 L10,5 L0,10 z" fill="#3a4450" />
+                </marker>
+              </defs>
+              <a class="n" href="#referenciais">
+                <rect x="20" y="20" width="150" height="36" rx="8" />
+                <text x="95" y="43">Vetores, ENU/FLU</text>
+              </a>
+              <a class="n" href="#rotacoes">
+                <rect x="20" y="100" width="150" height="36" rx="8" />
+                <text x="95" y="123">Rotações, Euler</text>
+              </a>
+              <a class="n" href="#quaternios">
+                <rect x="20" y="180" width="150" height="36" rx="8" />
+                <text x="95" y="203">Quatérnios</text>
+              </a>
+              <a class="n" href="#como-voa">
+                <rect x="250" y="20" width="160" height="36" rx="8" />
+                <text x="330" y="43">Empuxo e torque</text>
+              </a>
+              <a class="n" href="#mixer">
+                <rect x="250" y="100" width="160" height="36" rx="8" />
+                <text x="330" y="123">Mixer Quad X</text>
+              </a>
+              <a class="n" href="#newton-euler">
+                <rect x="250" y="180" width="160" height="36" rx="8" />
+                <text x="330" y="203">Newton–Euler</text>
+              </a>
+              <a class="n" href="#integracao">
+                <rect x="250" y="250" width="160" height="36" rx="8" />
+                <text x="330" y="273">Euler e RK4</text>
+              </a>
+              <a class="n" href="#pid">
+                <rect x="490" y="60" width="150" height="36" rx="8" />
+                <text x="565" y="83">PID</text>
+              </a>
+              <a class="n" href="#cascata">
+                <rect x="490" y="140" width="150" height="36" rx="8" />
+                <text x="565" y="163">Cascata</text>
+              </a>
+              <a class="n" href="#controle-3d">
+                <rect x="490" y="220" width="150" height="36" rx="8" />
+                <text x="565" y="243">Atitude 3D</text>
+              </a>
+              <a class="n" href="#busca">
+                <rect x="720" y="20" width="160" height="36" rx="8" />
+                <text x="800" y="43">Grafos e A*</text>
+              </a>
+              <a class="n" href="#rrt">
+                <rect x="720" y="100" width="160" height="36" rx="8" />
+                <text x="800" y="123">RRT e RRT*</text>
+              </a>
+              <a class="n" href="#trajetoria">
+                <rect x="720" y="180" width="160" height="36" rx="8" />
+                <text x="800" y="203">Minimum snap</text>
+              </a>
+              <path class="a" d="M95,56 V98" />
+              <path class="a" d="M95,136 V178" />
+              <path class="a" d="M170,38 H248" />
+              <path class="a" d="M330,56 V98" />
+              <path class="a" d="M170,198 H248" />
+              <path class="a" d="M330,216 V248" />
+              <path class="a" d="M410,198 C450,198 450,165 488,160" />
+              <path class="a" d="M565,96 V138" />
+              <path class="a" d="M565,176 V218" />
+              <path class="a" d="M410,118 C450,118 450,150 488,155" />
+              <path class="a" d="M170,205 C300,240 420,240 488,238" />
+              <path class="a" d="M800,56 V98" />
+              <path class="a" d="M800,56 C860,90 860,150 800,178" />
+              <path class="a" d="M640,158 C680,158 690,198 718,198" />
+            </svg>
+          </div>
+          <p class="legenda-fig">
+            Clique numa caixa para ir à seção. O minimum snap depende do controle porque ele existe
+            para gerar algo que o controle consiga seguir.
+          </p>
+        </section>
+
+        <!-- ================================================================ MATEMÁTICA -->
+        <section id="matematica">
+          <h2><span class="secao-num">1</span>Matemática</h2>
+          <p>
+            Um drone é uma caixa que se move e gira no espaço. Para descrever isso precisamos de
+            três ferramentas: vetores (para posição, velocidade, força), referenciais (para dizer
+            "em relação a quê") e rotações (para dizer para onde o drone está virado). A última é a
+            mais traiçoeira, e é onde entram os quatérnios.
+          </p>
+        </section>
+
+        <section id="referenciais">
+          <h3>Vetores e referenciais</h3>
+          <div class="intuicao">
+            Um vetor é uma seta: tem tamanho e direção. "3 m para o leste e 2 m para cima" é um
+            vetor. Mas "para a frente" só faz sentido se eu disser <i>frente de quem</i>. Por isso
+            todo vetor do simulador tem um <b>referencial</b>: o do <b>mundo</b>, fixo no chão, ou o
+            do <b>corpo</b>, grudado no drone e girando com ele.
+          </div>
+          <p>O projeto usa duas convenções, definidas na Fase 0 e nunca mudadas:</p>
+          <table>
+            <tr>
+              <th>Referencial</th>
+              <th>x</th>
+              <th>y</th>
+              <th>z</th>
+              <th>Sufixo no código</th>
+            </tr>
+            <tr>
+              <td><a class="termo" href="#g-enu">ENU</a> (mundo)</td>
+              <td>leste</td>
+              <td>norte</td>
+              <td>cima</td>
+              <td><code>_W</code></td>
+            </tr>
+            <tr>
+              <td><a class="termo" href="#g-flu">FLU</a> (corpo)</td>
+              <td>frente</td>
+              <td>esquerda</td>
+              <td>cima</td>
+              <td><code>_B</code></td>
+            </tr>
+          </table>
+          <p>
+            Os dois são <b>destros</b>: aponte o indicador da mão direita para x e o dedo médio para
+            y; o polegar aponta para z. A mesma mão define o sentido positivo de um giro: com o
+            polegar no eixo, os dedos dobrados mostram o giro positivo (a
+            <b>regra da mão direita</b>). Por isso, em FLU, girar positivo em torno de z vira o
+            nariz para a esquerda.
+          </p>
+          <p>
+            Por que o sufixo importa: a gravidade é <code>(0, 0, −9,81)</code> no mundo, mas no
+            corpo de um drone inclinado ela aponta "meio para trás". Somar um vetor
+            <code>_W</code> com um <code>_B</code> é o bug clássico de simulador. O sufixo no nome
+            da variável deixa o erro visível na leitura.
+          </p>
+          <details class="nivel matematica">
+            <summary>
+              <span class="rotulo">matemática</span>Produto escalar e produto vetorial
+            </summary>
+            <div class="corpo">
+              <p>Duas operações aparecem o tempo todo:</p>
+              <div class="eq">a · b = aₓbₓ + a_yb_y + a_zb_z = |a| |b| cos(ângulo entre eles)</div>
+              <p>
+                O <b>produto escalar</b> diz "quanto de a está na direção de b". Se é zero, são
+                perpendiculares. O controle usa isso para projetar a força desejada no eixo atual do
+                drone.
+              </p>
+              <div class="eq">a × b = (a_yb_z − a_zb_y, a_zbₓ − aₓb_z, aₓb_y − a_ybₓ)</div>
+              <p>
+                O <b>produto vetorial</b> dá um vetor perpendicular aos dois, com tamanho |a| |b|
+                sen(ângulo) e sentido pela regra da mão direita. Torque é um produto vetorial: τ = r
+                × F, o braço vezes a força.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/core/vec3.ts"
+                  ><code>src/core/vec3.ts</code></a
+                >: vetores imutáveis <code>{x, y, z}</code> com <code>dot</code>,
+                <code>cross</code>, <code>norma</code>. Biblioteca própria em vez do
+                <code>Vector3</code> do Three.js para o núcleo não depender do motor gráfico
+                (ADR-010). As convenções estão em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/convencoes.md"
+                  ><code>docs/convencoes.md</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="rotacoes">
+          <h3>Rotações e ângulos de Euler</h3>
+          <div class="intuicao">
+            A orientação do drone é "qual rotação leva o referencial do mundo até o do corpo". O
+            jeito mais natural de descrever isso são três ângulos, os de <b>Euler</b>: quanto ele
+            virou o nariz (<b>guinada</b> ψ), quanto abaixou o nariz (<b>arfagem</b> θ) e quanto
+            inclinou de lado (<b>rolagem</b> φ). É ótimo para pessoas, e ruim para contas.
+          </div>
+          <p>Em 2D é fácil: uma rotação é um ângulo só, e girar um ponto (x, y) por θ dá</p>
+          <div class="eq">x' = x·cos θ − y·sen θ y' = x·sen θ + y·cos θ</div>
+          <p>
+            Em 3D a rotação pode ser em torno de qualquer eixo, e girar em ordens diferentes dá
+            resultados diferentes (pegue um livro, gire 90° para frente e depois 90° de lado; agora
+            faça na ordem inversa). Os ângulos de Euler resolvem isso fixando uma ordem: no projeto,
+            primeiro guinada (z), depois arfagem (y do corpo), depois rolagem (x do corpo).
+          </p>
+          <h4>O problema: gimbal lock</h4>
+          <p>
+            Quando a arfagem chega a 90° (nariz apontando para o chão; em −90°, para o céu), o eixo
+            da rolagem passa a coincidir com o eixo em que a guinada foi feita. Rolar e guinar viram
+            o mesmo movimento: os três ângulos só descrevem duas direções de giro. Perto desse
+            ponto, uma mudança pequena de orientação pode exigir uma mudança enorme nos ângulos, e
+            as contas com seno e cosseno ficam instáveis. Um drone acrobático passa por aí; um
+            integrador que usasse ângulos de Euler quebraria. O interativo da próxima seção tem um
+            botão que mostra isso.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">matemática</span>Matriz de rotação</summary>
+            <div class="corpo">
+              <p>
+                Qualquer rotação 3D é uma matriz R 3×3 com colunas ortonormais e det R = +1. As
+                colunas de R<sub>WB</sub> são os eixos do corpo escritos no mundo, e v<sub>W</sub> =
+                R<sub>WB</sub>·v<sub>B</sub>. Funciona sem gimbal lock, mas usa 9 números para 3
+                graus de liberdade, e depois de muitas multiplicações com erro de arredondamento ela
+                deixa de ser ortonormal (o drone "estica"). É preciso reortonormalizar, o que é
+                caro. Os quatérnios ficam no meio-termo: 4 números, sem gimbal lock, e corrigir é só
+                dividir pela norma.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="quaternios">
+          <h3>Quatérnios, do zero</h3>
+          <div class="intuicao">
+            Um quatérnio unitário guarda uma rotação como <b>um eixo e um ângulo</b>, empacotados em
+            quatro números: q = (cos(θ/2), sen(θ/2)·eixo). Para girar um vetor, você "multiplica"
+            por q. Para fazer duas rotações seguidas, multiplica os dois quatérnios. Não tem gimbal
+            lock e corrigir erro numérico é só normalizar.
+          </div>
+
+          <h4>Passo 1: números complexos já são rotações em 2D</h4>
+          <p>
+            Um número complexo z = a + b·i é um ponto (a, b) no plano, com a regra i² = −1.
+            Multiplicar por i gira o ponto 90°: (1 + 0i)·i = i, e i·i = −1. Mais geral, o número
+            e<sup>iθ</sup> = cos θ + i·sen θ tem tamanho 1, e multiplicar qualquer z por ele gira z
+            de θ sem mudar o tamanho. Faça a conta com z = x + iy e você reencontra a fórmula 2D
+            acima. Em 2D, então, <b>girar é multiplicar por um número de tamanho 1</b>, e fazer duas
+            rotações é multiplicar os dois números.
+          </p>
+
+          <h4>Passo 2: em 3D precisamos de três "i"</h4>
+          <p>
+            Hamilton passou anos tentando fazer o mesmo truque em 3D com dois imaginários e não
+            conseguiu. Em 1843 percebeu que precisava de <b>três</b>, i, j e k, e de quatro números
+            no total. A regra que ele gravou numa ponte de Dublin:
+          </p>
+          <div class="eq">i² = j² = k² = i·j·k = −1</div>
+          <p>
+            Dela sai que i·j = k, j·k = i, k·i = j, mas j·i = −k: a ordem importa, como nas rotações
+            3D. Um quatérnio é q = w + x·i + y·j + z·k, que o código guarda como
+            <code>(w, x, y, z)</code>: uma parte real w e uma parte vetorial (x, y, z).
+          </p>
+
+          <h4>Passo 3: o quatérnio de uma rotação</h4>
+          <p>Para girar um ângulo θ em torno do eixo unitário n:</p>
+          <div class="eq">q = ( cos(θ/2), sen(θ/2)·nₓ, sen(θ/2)·n_y, sen(θ/2)·n_z )</div>
+          <p>
+            Esse q sempre tem tamanho 1 (cos² + sen² = 1). E para girar um vetor v, escrevemos v
+            como quatérnio "puro" (0, v) e fazemos um sanduíche:
+          </p>
+          <div class="eq">v' = q ⊗ (0, v) ⊗ q* onde q* = (w, −x, −y, −z) é o conjugado</div>
+          <p>
+            <b>Por que θ/2?</b> Porque v aparece multiplicado por q dos dois lados: cada lado gira
+            "metade". Isso tem uma consequência curiosa que você pode ver no interativo:
+            <b>q e −q são a mesma rotação</b>, e girar 360° leva q a −q (o ângulo interno só andou
+            180°). Só com 720° q volta a ser ele mesmo.
+          </p>
+
+          <h4>Passo 4: compor e inverter</h4>
+          <p>
+            Duas rotações seguidas são um produto. No projeto, q<sub>WB</sub> leva vetores do corpo
+            para o mundo; aplicar primeiro a e depois b (em eixos do corpo) é q = a ⊗ b. A inversa
+            de um quatérnio unitário é o conjugado: girar de volta é só trocar o sinal da parte
+            vetorial. Como o produto não comuta, a ⊗ b ≠ b ⊗ a, e o interativo tem dois botões para
+            você ver a diferença.
+          </p>
+
+          <div class="interativo" data-demo="quaternio"></div>
+          <p class="legenda-fig">
+            Arraste para girar a câmera. O eixo amarelo é o eixo da rotação; os eixos coloridos
+            finos que giram com o drone são os do corpo (vermelho = frente, verde = esquerda, azul =
+            cima). Os números vêm de <code>src/core/quat.ts</code>, o mesmo código do simulador.
+          </p>
+
+          <h4>Passo 5: o quatérnio no tempo</h4>
+          <p>
+            O simulador precisa atualizar a orientação a cada passo, dado que o drone gira com
+            velocidade angular ω (medida no corpo, em rad/s). A derivada do quatérnio é
+          </p>
+          <div class="eq">q̇ = ½ · q ⊗ (0, ω_B)</div>
+          <p>
+            O integrador (seção de <a href="#integracao">integração</a>) soma isso passo a passo.
+            Com o erro de arredondamento, |q| se afasta de 1 bem devagar; dividir q por |q| depois
+            de cada passo resolve.
+          </p>
+
+          <details class="nivel matematica">
+            <summary>
+              <span class="rotulo">matemática</span>Produto de Hamilton, exp/log e erro de atitude
+            </summary>
+            <div class="corpo">
+              <p>Escrevendo p = (p<sub>w</sub>, <b>p</b>) e q = (q<sub>w</sub>, <b>q</b>):</p>
+              <div class="eq">
+                p ⊗ q = ( p_w q_w − <b>p</b>·<b>q</b>, p_w <b>q</b> + q_w <b>p</b> + <b>p</b> ×
+                <b>q</b> )
+              </div>
+              <p>
+                O termo <b>p</b> × <b>q</b> é o que faz a ordem importar. O <b>mapa exponencial</b>
+                leva um "vetor de rotação" θ·n (ângulo vezes eixo) ao quatérnio, e o
+                <b>logaritmo</b> faz o contrário; usam-se para integrar rotações e para medir
+                "quanto falta girar".
+              </p>
+              <p>
+                <b>Erro de atitude</b> (ADR-011): se o drone está em q e queremos q<sub>ref</sub>, a
+                rotação que falta, vista do corpo, é q<sub>e</sub> = q* ⊗ q<sub>ref</sub>. Para
+                erros pequenos, 2·(parte vetorial de q<sub>e</sub>) ≈ ângulo·eixo. Esse vetor vira o
+                comando de velocidade angular. Se w<sub>e</sub> &lt; 0, troca-se o sinal: é o
+                "caminho curto" (q e −q são a mesma rotação, mas uma pede para girar 350° e a outra
+                10°).
+              </p>
+              <p>
+                Referência completa e gratuita: J. Solà,
+                <i>Quaternion kinematics for the error-state Kalman filter</i> (2017). Atenção:
+                existem duas convenções (Hamilton e JPL) com a multiplicação invertida; o projeto
+                usa Hamilton, como o Eigen, o ROS e o PX4.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/core/quat.ts"
+                  ><code>src/core/quat.ts</code></a
+                >: <code>mul</code> (produto de Hamilton), <code>girar</code> (o sanduíche),
+                <code>deEixoAngulo</code>, <code>exp</code>/<code>log</code>,
+                <code>derivadaQ</code> (o q̇ acima), <code>deEuler</code>/<code>paraEuler</code>
+                (só para mostrar ângulos na tela). O erro de atitude está em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/cascata3d.ts"
+                  ><code>src/control/cascata3d.ts</code></a
+                >. Testes em <code>tests/core/quat.test.ts</code> conferem, por exemplo, que i·j = k
+                e j·i = −k, que <code>girar</code> é o sanduíche q ⊗ (0, v) ⊗ q* e que integrar ω
+                constante dá exp(ω·t).
+              </p>
+            </div>
+          </details>
+          <div class="nas-fases">
+            A <a href="./fase2.html">Fase 2</a> integra o quatérnio do drone 3D a 500 Hz e controla
+            a atitude pelo erro de quatérnio. O "modo manual" converte o que você pede no teclado
+            (ângulos) em quatérnio uma vez só, na borda.
+          </div>
+        </section>
+
+        <!-- ================================================================ FÍSICA -->
+        <section id="fisica">
+          <h2><span class="secao-num">2</span>Física</h2>
+          <p>
+            O simulador precisa responder uma pergunta, 500 vezes por segundo: "com os motores
+            girando assim, onde o drone vai estar daqui a 2 milissegundos?". Para isso precisamos
+            entender o que cada motor faz, como os quatro juntos empurram e giram o drone, e como
+            andar no tempo com o computador.
+          </p>
+        </section>
+
+        <section id="como-voa">
+          <h3>Como um drone voa</h3>
+          <div class="intuicao">
+            Cada hélice empurra ar para baixo e, pela 3ª lei de Newton, o ar empurra a hélice para
+            cima: é o <b>empuxo</b>. Ele sempre aponta para o "cima" do drone. O drone não tem como
+            empurrar para o lado: para ir para a frente, ele <b>inclina</b>, e parte do empuxo passa
+            a apontar para a frente. Toda a dificuldade de controlar um drone vem daí.
+          </div>
+          <p>Vamos montar o drone de baixo para cima.</p>
+          <ol>
+            <li>
+              <b>Uma hélice.</b> O empuxo cresce com o quadrado da velocidade de giro: f =
+              k<sub>F</sub>·Ω². Dobrar a rotação quadruplica o empuxo. No Crazyflie (o drone de
+              referência, 27 g), cada motor faz no máximo 0,148 N, a uns 62 500 rpm.
+            </li>
+            <li>
+              <b>O peso.</b> O drone pesa m·g = 0,027 × 9,81 ≈ 0,265 N. Com 4 motores de 0,148 N,
+              ele tem 0,59 N no máximo: uns 2,2 vezes o peso. Para pairar, cada motor precisa de
+              pouco menos da metade do máximo.
+            </li>
+            <li>
+              <b>Torque por diferença.</b> Se o motor da esquerda empurra mais que o da direita, o
+              drone gira (rola) para a direita. O torque é o braço vezes a diferença: M =
+              braço·(f<sub>esq</sub> − f<sub>dir</sub>). É assim que o drone inclina.
+            </li>
+            <li>
+              <b>Inclinar para andar.</b> Inclinado de φ, o empuxo F tem uma parte vertical F·cos φ
+              (que segura o peso) e uma horizontal F·sen φ (que acelera o drone de lado). Inclinar
+              mais anda mais rápido, mas sobra menos para segurar o peso.
+            </li>
+            <li>
+              <b>O torque de reação.</b> Uma hélice girando no ar sente arrasto, e o motor que a
+              gira empurra o drone no sentido contrário. Se as quatro hélices girassem para o mesmo
+              lado, o drone giraria sem parar. Por isso duas giram no sentido horário (CW) e duas no
+              anti-horário (CCW), em diagonal. Acelerar as CW e frear as CCW (mantendo a soma) faz o
+              drone virar o nariz sem subir nem descer: é a <b>guinada</b>.
+            </li>
+          </ol>
+          <p>
+            O interativo abaixo é a versão 2D do drone (como na <a href="./fase1.html">Fase 1</a>:
+            visto de frente, dois rotores). <b>Você é o controlador</b>: tente mantê-lo parado no ar
+            só mexendo nos dois empuxos.
+          </p>
+          <div class="interativo" data-demo="semControle"></div>
+          <p class="legenda-fig">
+            As setas amarelas são o empuxo de cada rotor. O drone está desenhado 4× maior.
+          </p>
+          <p>
+            Com exatamente m·g/2 em cada rotor ele fica parado. Com 1% a mais de um lado ele começa
+            a girar devagar, e quando você percebe já está de cabeça para baixo. Isso acontece
+            porque o drone é <b>instável</b>: qualquer inclinação gera aceleração lateral, e nada na
+            física o traz de volta. Também é <b>subatuado</b>: tem 3 coisas para controlar (y, z e
+            φ) com 2 motores. No 3D são 6 (posição e orientação) com 4 motores. Ninguém pilota um
+            drone sem um computador corrigindo centenas de vezes por segundo, e é disso que trata a
+            seção de <a href="#controle">controle</a>.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">matemática</span>As equações do drone planar</summary>
+            <div class="corpo">
+              <p>
+                Estado: posição (y, z), ângulo φ e as velocidades. Entradas: f<sub>esq</sub>,
+                f<sub>dir</sub>.
+              </p>
+              <div class="eq">
+                F = f_esq + f_dir M = braço · (f_esq − f_dir) m·ÿ = −F·sen φ m·z̈ = F·cos φ − m·g I·φ̈
+                = M
+              </div>
+              <p>
+                O sinal de ÿ é negativo porque, com a câmera no leste olhando para oeste, rolar
+                positivo (para a esquerda do drone, que é a direita da tela) empurra para −y.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/physics/planar.ts"
+                  ><code>src/physics/planar.ts</code></a
+                >: <code>forcaETorque</code> (satura cada rotor entre 0 e o máximo) e
+                <code>derivada</code> (as quatro linhas acima). Parâmetros do Crazyflie em
+                <code>CRAZYFLIE</code> (ADR-007).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="mixer">
+          <h3>Quatro motores, quatro comandos</h3>
+          <div class="intuicao">
+            O controle não pensa em motores; ele pensa em "quero este empuxo total e estes três
+            torques". O <b>mixer</b> traduz: dá a cada motor sua parte do empuxo e soma ou subtrai
+            um pouco para criar cada torque. Quando o pedido não cabe (um motor teria que passar do
+            máximo), ele corta o que é menos importante.
+          </div>
+          <p>
+            No Quad X do padrão PX4 (ADR-003), vistos de cima: M1 frente-direita e M2 trás-esquerda
+            giram CCW; M3 frente-esquerda e M4 trás-direita giram CW. Para cada comando:
+          </p>
+          <table>
+            <tr>
+              <th>Quero</th>
+              <th>Faço</th>
+            </tr>
+            <tr>
+              <td>Subir</td>
+              <td>todos mais</td>
+            </tr>
+            <tr>
+              <td>Rolar à direita (τx &gt; 0)</td>
+              <td>lado esquerdo (M2, M3) mais, direito (M1, M4) menos</td>
+            </tr>
+            <tr>
+              <td>Abaixar o nariz (τy &gt; 0)</td>
+              <td>trás (M2, M4) mais, frente (M1, M3) menos</td>
+            </tr>
+            <tr>
+              <td>Virar à esquerda (τz &gt; 0)</td>
+              <td>os CW (M3, M4) mais, os CCW (M1, M2) menos</td>
+            </tr>
+          </table>
+          <div class="interativo" data-demo="mixer"></div>
+          <p class="legenda-fig">
+            Vista de cima, frente para cima. O anel em volta de cada motor mostra o empuxo (anel
+            completo = máximo). Azul: hélice CCW; amarelo: CW. Contas de
+            <code>src/control/mixerX.ts</code>.
+          </p>
+          <p>
+            Repare que a guinada pede torques bem menores que a rolagem: o torque de reação de uma
+            hélice é κ ≈ 0,006 m vezes o empuxo dela, enquanto o braço efetivo de cada motor (d) é
+            de 3,3 cm, cinco vezes mais. Virar o nariz é o comando mais fraco do drone, e por isso é
+            o primeiro a ser sacrificado.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">matemática</span>A matriz do mixer e a saturação</summary>
+            <div class="corpo">
+              <p>Com d = braço/√2 e κ = torque/empuxo da hélice, a física é linear:</p>
+              <div class="eq">
+                ┌ T ┐ ┌ 1 1 1 1 ┐ ┌f1┐ │ τx │ = │ −d +d +d −d │ │f2│ │ τy │ │ −d +d −d +d │ │f3│ └
+                τz ┘ └ −κ −κ +κ +κ ┘ └f4┘
+              </div>
+              <p>
+                O mixer é a inversa dessa matriz. Como as linhas são ortogonais, a inversa é a
+                transposta dividida pela norma² de cada linha (4, 4d², 4d², 4κ²). Quando algum f<sub
+                  >i</sub
+                >
+                sairia de [0, f<sub>max</sub>], aplica-se a prioridade do PX4 e do "airmode":
+                <b>rolagem e arfagem &gt; empuxo total &gt; guinada</b>. Ficar de pé importa mais
+                que manter a altura, que importa mais que o rumo.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/mixerX.ts"
+                  ><code>src/control/mixerX.ts</code></a
+                >
+                (<code>misturarX</code>, com os três passos da saturação comentados) e a ida, da
+                física, em <code>empuxoETorque</code> de
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/physics/quadricoptero.ts"
+                  ><code>src/physics/quadricoptero.ts</code></a
+                >. Numeração dos motores em ADR-003.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="newton-euler">
+          <h3>Newton–Euler: o drone em 3D</h3>
+          <div class="intuicao">
+            São duas leis de Newton, uma para andar e uma para girar. Andar: força = massa ×
+            aceleração. Girar: torque = "massa de giro" (inércia) × aceleração angular, mais um
+            termo que aparece porque o corpo que gira está ele mesmo girando.
+          </div>
+          <div class="eq">
+            ṗ = v a posição muda com a velocidade m·v̇ = m·g + R(q)·(0, 0, T) + arrasto forças, no
+            mundo q̇ = ½ · q ⊗ (0, ω) a orientação muda com a velocidade angular J·ω̇ = τ − ω × (J·ω)
+            torques, no corpo Ω̇ᵢ = (Ω_cmd,i − Ωᵢ) / τ_m cada motor demora ~20 ms para responder
+          </div>
+          <p>
+            Leia linha por linha: o empuxo T está no "cima" do corpo e R(q) o leva para o mundo; a
+            gravidade já está no mundo. O torque τ vem do mixer. O termo ω × (J·ω) é o efeito
+            giroscópico: um corpo girando em torno de um eixo "torto" tende a mudar de eixo sozinho
+            (é o que faz um pião precessionar). A última linha diz que o motor não muda de
+            velocidade na hora: ele se aproxima do comando com uma constante de tempo de ~20 ms
+            (ADR-012), e o controle tem que conviver com isso.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/physics/quadricoptero.ts"
+                  ><code>src/physics/quadricoptero.ts</code></a
+                >, função <code>derivadaQuad</code>: as cinco linhas acima, quase literalmente. A
+                derivação completa e a validação contra uma referência em SciPy estão em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase2-modelo.md"
+                  ><code>docs/fase2-modelo.md</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="integracao">
+          <h3>Integração numérica: Euler e RK4</h3>
+          <div class="intuicao">
+            As equações dizem a <b>taxa de mudança</b> agora (a derivada). Para saber onde o drone
+            estará daqui a dt, o jeito mais simples é "posição nova = posição + velocidade × dt". Se
+            dt é pequeno, funciona; se é grande, o erro acumula. O RK4 olha a derivada em quatro
+            pontos do passo e tira uma média, e erra muito menos com o mesmo dt.
+          </div>
+          <p>
+            Uma mola é o teste perfeito, porque a resposta exata é conhecida (um cosseno) e a
+            energia deveria ficar constante. Aumente o passo e veja cada método falhar do seu jeito.
+          </p>
+          <div class="interativo" data-demo="integradores"></div>
+          <ul>
+            <li>
+              <b>Euler explícito</b>: usa a velocidade antiga para andar. Numa mola, a energia
+              cresce a cada passo e a oscilação "explode". O simulador não usa; está aqui para
+              comparar.
+            </li>
+            <li>
+              <b>Euler semi-implícito</b>: atualiza a velocidade primeiro e anda com a velocidade
+              nova. Uma troca de ordem de duas linhas, e a energia passa a oscilar em vez de
+              crescer. Erra a fase, mas não explode. É o padrão de muitos motores de jogos.
+            </li>
+            <li>
+              <b>RK4</b>: quatro avaliações da derivada por passo. Dividir o dt por 2 divide o erro
+              por ~16. É o padrão do projeto (ADR-008): a 500 Hz, o erro é desprezível.
+            </li>
+          </ul>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">matemática</span>As fórmulas</summary>
+            <div class="corpo">
+              <div class="eq">
+                Euler explícito: x ← x + f(x)·dt Euler semi-implícito: v ← v + a(x)·dt, depois p ← p
+                + v·dt RK4: k1 = f(x) k2 = f(x + k1·dt/2) k3 = f(x + k2·dt/2) k4 = f(x + k3·dt) x ←
+                x + (k1 + 2k2 + 2k3 + k4)·dt/6
+              </div>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/physics/integradores.ts"
+                  ><code>src/physics/integradores.ts</code></a
+                >. O passo fixo de 2 ms e o acumulador que separa a física do ritmo da tela estão em
+                <code>src/sim/relogio.ts</code> (assunto da seção de simulação, na segunda leva).
+              </p>
+            </div>
+          </details>
+          <div class="nas-fases">
+            Na <a href="./fase1.html">Fase 1</a> dá para trocar o integrador durante o voo. Com o
+            drone parado no ar, a diferença é invisível a 500 Hz; ela aparece em manobras rápidas e
+            em passos grandes.
+          </div>
+        </section>
+
+        <!-- ================================================================ CONTROLE -->
+        <section id="controle">
+          <h2><span class="secao-num">3</span>Controle</h2>
+          <p>
+            Na seção anterior você tentou segurar o drone no ar e não conseguiu. Ninguém consegue:
+            ele é instável e responde em milissegundos. O controle é o pedaço de código que faz isso
+            por nós, olhando o estado do drone e corrigindo os motores centenas de vezes por
+            segundo.
+          </p>
+        </section>
+
+        <section id="realimentacao">
+          <h3>Realimentação: medir, comparar, corrigir</h3>
+          <div class="intuicao">
+            Malha aberta é calcular o comando uma vez e torcer ("m·g/2 em cada rotor deve dar").
+            Malha fechada, ou <b>realimentação</b>, é medir o resultado e corrigir pelo <b>erro</b>:
+            erro = onde eu quero estar − onde estou. É o que você faz ao dirigir: não calcula o
+            ângulo do volante para a viagem toda, corrige o tempo todo olhando a estrada.
+          </div>
+          <p>
+            A realimentação corrige o que o modelo não sabe: uma carga extra, um vento, um motor
+            mais fraco. O preço é que um controlador mal ajustado pode piorar as coisas, corrigindo
+            demais e oscilando. Ajustar esse equilíbrio é o assunto do PID.
+          </p>
+        </section>
+
+        <section id="pid">
+          <h3>PID, do zero</h3>
+          <div class="intuicao">
+            O PID soma três reações ao erro. <b>P</b>: empurra proporcional ao erro, como uma mola.
+            <b>D</b>: freia proporcional à velocidade, como um amortecedor. <b>I</b>: acumula o erro
+            ao longo do tempo e empurra cada vez mais enquanto ele não some, como uma memória
+            teimosa.
+          </div>
+
+          <h4>Só P: uma mola</h4>
+          <p>
+            Queremos que o drone suba de 0 para 1 m. Com só o termo P, o comando é a = kp·erro:
+            longe do alvo, acelera muito; perto, pouco. Parece bom, mas quando o drone chega ao alvo
+            ele está com velocidade, passa direto, e o P o puxa de volta. Sem nada que tire energia,
+            oscila para sempre, exatamente como uma massa presa a uma mola. kp maior só deixa a mola
+            mais dura (oscila mais rápido).
+          </p>
+
+          <h4>P + D: mola com amortecedor</h4>
+          <p>
+            O termo D olha a velocidade: a = kp·erro − kd·velocidade. Quando o drone se aproxima
+            rápido do alvo, o D freia antes de chegar. Pouco kd: ainda passa do alvo
+            (<b>sobressinal</b>) e balança algumas vezes. Muito kd: chega devagar, "afundando no
+            mel". Entre os dois existe o <b>amortecimento crítico</b>, o mais rápido sem passar. O
+            projeto usa D sobre a medida (a velocidade do drone), não sobre o erro, para não dar um
+            tranco quando o alvo pula.
+          </p>
+
+          <h4>+ I: a memória</h4>
+          <p>
+            Agora o drone carrega 30% a mais de peso do que o controle acha que ele tem. O PD pede a
+            aceleração certa para a massa errada e o drone fica parado <i>abaixo</i> do alvo: lá, o
+            erro é exatamente grande o suficiente para o P compensar o peso extra. É o
+            <b>erro em regime</b>. O termo I soma o erro ao longo do tempo (ki·∫erro dt); enquanto
+            sobrar erro, ele cresce, até levantar o drone. É o único dos três que zera esse erro.
+          </p>
+
+          <h4>O lado ruim do I: windup</h4>
+          <p>
+            Motores têm limite. Se o alvo está longe e a saída do PID já está no máximo, o erro
+            continua grande e o integrador continua acumulando um comando que ninguém consegue
+            cumprir. Quando o drone finalmente chega, o integrador está "carregado" e o empurra
+            muito além do alvo. O remédio, o <b>anti-windup</b>, é simples: enquanto a saída estiver
+            saturada no mesmo sentido do erro, o integrador para de acumular.
+          </p>
+
+          <div class="interativo" data-demo="pid"></div>
+          <p class="legenda-fig">
+            Em cima, a altura; embaixo, cada termo do PID e a saída final (limitada pelas linhas
+            cinzas). O controlador é a classe <code>PID</code> de <code>src/control/pid.ts</code>,
+            igual à do simulador. O alvo pula para 1 m em t = 0,5 s.
+          </p>
+          <p>
+            Experimente na ordem dos botões: o padrão do projeto (PD criticamente amortecido); sem
+            kd (oscila para sempre); carga de 30% sem I (fica 18 cm abaixo); com I (chega, mas com
+            sobressinal); e windup (com a saída bem limitada e anti-windup desligado, o sobressinal
+            é enorme. Ligue o anti-windup e compare).
+          </p>
+
+          <details class="nivel matematica">
+            <summary>
+              <span class="rotulo">matemática</span>Frequência natural e amortecimento
+            </summary>
+            <div class="corpo">
+              <p>Para o "drone que só sobe e desce" (z̈ = a) com a lei PD a = kp·e − kd·ż:</p>
+              <div class="eq">
+                z̈ + kd·ż + kp·z = kp·z_ref compare com z̈ + 2ζωₙ·ż + ωₙ²·z = ωₙ²·z_ref ωₙ = √kp
+                (rapidez) ζ = kd / (2·√kp) (amortecimento: 1 = crítico, &lt; 1 oscila, &gt; 1 lento)
+              </div>
+              <p>
+                Com kp = 16 e kd = 8, ωₙ = 4 rad/s e ζ = 1: é o ganho de altura da Fase 1. Com uma
+                carga extra de fração c, o empuxo m·(g + a) só segura a massa m·(1 + c) se a = c·g.
+                Sem I, essa aceleração tem que vir do P, então o erro em regime é e = c·g/kp = 0,3 ×
+                9,81/16 ≈ 0,18 m. Repare que o PID devolve aceleração, não força: são os "ganhos
+                normalizados" (ADR-009), e os mesmos ganhos valem para qualquer massa.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/pid.ts"
+                  ><code>src/control/pid.ts</code></a
+                >: <code>atualizar(erro, erroDerivada, dt)</code> em ~20 linhas, com o anti-windup
+                por integração condicional comentado. Testes em
+                <code>tests/control/pid.test.ts</code>.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="cascata">
+          <h3>Controle em cascata</h3>
+          <div class="intuicao">
+            O drone não consegue acelerar de lado diretamente: ele precisa primeiro inclinar. Então
+            usamos dois controladores empilhados. O <b>de fora</b> (posição) diz "para chegar lá,
+            preciso estar inclinado 12°". O <b>de dentro</b> (ângulo) faz o drone inclinar 12°,
+            rápido. O de dentro precisa ser bem mais rápido que o de fora, senão os dois brigam.
+          </div>
+          <p>
+            Na <a href="./fase1.html">Fase 1</a>, a cascata tem dois andares: posição (y, z) →
+            aceleração desejada → ângulo desejado e empuxo, e ângulo φ → torque → mixer. Clique na
+            cena para mudar o alvo.
+          </p>
+          <div class="interativo" data-demo="cascata"></div>
+          <p class="legenda-fig">
+            <code>SimuladorPlanar</code> e <code>ControladorCascata</code> do núcleo, rodando aqui
+            mesmo. À direita, o ângulo que o laço de fora pede (tracejado) e o que o drone tem.
+          </p>
+          <p>
+            Com os ganhos padrão, o φ real segue o pedido quase sem atraso: o laço interno tem ωₙ =
+            25 rad/s, uns 7× o externo (3,5 rad/s). Com o laço interno lento, o drone pede uma
+            inclinação e ela chega tarde; o laço externo, sem saber, pede mais, e a posição oscila.
+            Com o ganho de ângulo alto demais, o laço interno fica instável sozinho (o drone treme e
+            cai). Essa separação de escalas de tempo é a regra de projeto de toda cascata: cada laço
+            uns 5× mais lento que o de dentro.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">matemática</span>Da aceleração ao ângulo</summary>
+            <div class="corpo">
+              <p>
+                O laço externo produz a aceleração desejada (a<sub>y</sub>, a<sub>z</sub>). Das
+                equações do drone planar, o vetor de empuxo precisa ser m·(a<sub>y</sub>, g +
+                a<sub>z</sub>), então:
+              </p>
+              <div class="eq">
+                φ_ref = atan2(−a_y, g + a_z) (limitado a ±35°) F = m·(g + a_z) / cos φ (com o φ
+                atual: inclinado, precisa de mais empuxo) M = I · PID_φ(φ_ref − φ)
+              </div>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/cascata.ts"
+                  ><code>src/control/cascata.ts</code></a
+                >
+                (2D) e o laço de passo fixo que chama posição a 100 Hz e ângulo a 250 Hz em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/sim/simuladorPlanar.ts"
+                  ><code>src/sim/simuladorPlanar.ts</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="controle-3d">
+          <h3>Em 3D: quatro andares e um atalho</h3>
+          <p>
+            O drone 3D (<a href="./fase2.html">Fase 2</a>) usa a mesma ideia, com a estrutura do
+            PX4:
+          </p>
+          <div class="eq">
+            posição ─P─► velocidade ─PI─► aceleração ─► (atitude, empuxo) ─P─► taxa angular ─PID─►
+            torque ─► mixer 100 Hz 250 Hz 500 Hz
+          </div>
+          <ul>
+            <li>
+              <b>Aceleração → atitude.</b> A força desejada é m·(a + g·ẑ); o eixo z do corpo tem que
+              apontar para ela. Isso define rolagem e arfagem; a guinada fica livre e é escolhida à
+              parte.
+            </li>
+            <li>
+              <b>Atitude → taxa.</b> O erro é um quatérnio (q* ⊗ q<sub>ref</sub>, ver
+              <a href="#quaternios">quatérnios</a>), não uma diferença de ângulos de Euler: sem
+              gimbal lock e sempre pelo caminho curto (ADR-011).
+            </li>
+            <li>
+              <b>O atalho, feedforward.</b> Quando há uma trajetória planejada, já sabemos de
+              antemão a aceleração e até a taxa angular que o drone vai precisar (pela
+              <a class="termo" href="#g-planicidade">planicidade diferencial</a>). O controle soma
+              isso direto e deixa a realimentação só corrigir o erro (ADR-019). É o que permite voar
+              a 3 m/s com poucos centímetros de erro na <a href="./fase4.html">Fase 4</a>.
+            </li>
+          </ul>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/control/cascata3d.ts"
+                  ><code>src/control/cascata3d.ts</code></a
+                >; ganhos e bandas de cada laço explicados em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase2-modelo.md#4-controle-em-cascata"
+                  ><code>docs/fase2-modelo.md</code></a
+                >
+                (ADR-013); feedforward em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase4-trajetoria.md"
+                  ><code>docs/fase4-trajetoria.md</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================ PLANEJAMENTO -->
+        <section id="planejamento">
+          <h2><span class="secao-num">4</span>Planejamento</h2>
+          <p>
+            O controle sabe levar o drone até um ponto. Mas se entre ele e o destino houver uma
+            parede, ir em linha reta é bater. O planejamento responde "por onde ir": primeiro um
+            <b>caminho</b> que não bate em nada, depois uma <b>trajetória</b> (o caminho com tempo,
+            velocidade e aceleração) que o drone consiga seguir.
+          </p>
+        </section>
+
+        <section id="problema">
+          <h3>O problema: um ponto num mundo de cubos</h3>
+          <div class="intuicao">
+            Dois truques deixam o problema tratável. Primeiro, dividimos o mundo em cubinhos
+            (<b>voxels</b>), livres ou ocupados: assim existe uma quantidade finita de lugares onde
+            o drone pode estar. Segundo, em vez de planejar para um drone com tamanho,
+            <b>engordamos os obstáculos</b> pela margem de segurança e planejamos para um ponto.
+          </div>
+          <p>
+            O segundo truque tem nome: <b>espaço de configuração</b>, ou
+            <a class="termo" href="#g-cspace">C-space</a>. Se o ponto passa fora dos obstáculos
+            engordados, o drone de verdade passa a pelo menos a margem de qualquer parede. No
+            projeto, os voxels têm 0,5 m (ADR-014) e a margem é 0,15 m (ADR-016). No interativo
+            abaixo, o slider "Margem" mostra a inflação: as células marrom-escuras são as que o
+            planejador passa a evitar.
+          </p>
+        </section>
+
+        <section id="busca">
+          <h3>Busca em grafos: de BFS ao A*</h3>
+          <div class="intuicao">
+            Pense na grade como um mapa de cidades (células) ligadas por estradas (os vizinhos). A
+            busca é espalhar-se a partir da largada até encontrar a chegada. O A* faz isso de um
+            jeito esperto: sempre continua pela célula que <b>parece</b> estar no caminho mais
+            curto, somando "quanto já andei" com "quanto falta, no mínimo".
+          </div>
+
+          <h4>Grafo</h4>
+          <p>
+            Um <b>grafo</b> é um conjunto de nós ligados por arestas com custo. Aqui, cada célula
+            livre é um nó e cada vizinho é uma aresta. Em 2D, uma célula tem 8 vizinhos (4 retos,
+            custo 1, e 4 diagonais, custo √2). Em 3D são 26 (ADR-015). Procurar um caminho é
+            procurar uma sequência de arestas da largada até a chegada; o mais curto é o de menor
+            custo somado.
+          </p>
+
+          <h4>Primeira ideia: expandir em ondas (BFS e Dijkstra)</h4>
+          <p>
+            A busca em largura (BFS) visita primeiro todos os vizinhos da largada, depois os
+            vizinhos deles, e assim por diante, como uma onda numa poça. Ela acha o caminho com
+            menos passos, mas não lida com custos diferentes (uma diagonal custa mais). O algoritmo
+            de <b>Dijkstra</b> corrige isso: mantém uma fila ordenada por g(n), o custo do melhor
+            caminho conhecido até n, e sempre expande o mais barato. Quando tira a chegada da fila,
+            o caminho é o ótimo. O problema: a onda cresce para todos os lados igualmente, inclusive
+            para longe do destino.
+          </p>
+
+          <h4>A ideia do A*: um palpite que nunca exagera</h4>
+          <p>O A* (Hart, Nilsson e Raphael, 1968) ordena a fila por</p>
+          <div class="eq">
+            f(n) = g(n) + h(n) g(n) = quanto custou chegar em n (exato) h(n) = estimativa de quanto
+            falta de n até a chegada (a heurística)
+          </div>
+          <p>
+            Com h = 0, é o Dijkstra. Com um bom h, a busca "puxa" para o destino e expande muito
+            menos células. A condição para o caminho continuar ótimo é que h
+            <b>nunca superestime</b> o custo real que falta (<a class="termo" href="#g-admissivel"
+              >admissível</a
+            >). A distância em linha reta é admissível (nada é mais curto que uma reta). Numa grade
+            de 8 vizinhos, a melhor é a distância <b>octil</b>: o custo exato do caminho sem
+            obstáculos, andando na diagonal enquanto dá e reto no resto.
+          </p>
+          <div class="eq">octil(Δi, Δj) = max − min + √2 · min com max e min de |Δi| e |Δj|</div>
+
+          <h4>O algoritmo, em português</h4>
+          <ol>
+            <li>Ponha a largada na lista aberta com g = 0.</li>
+            <li>Tire da lista a célula de menor f. Se for a chegada, acabou.</li>
+            <li>
+              Para cada vizinho livre: se g(atual) + custo do passo for menor que o g que o vizinho
+              tinha, anote o novo g, anote "vim de atual" e ponha o vizinho na lista.
+            </li>
+            <li>Volte ao passo 2. Se a lista esvaziar, não existe caminho.</li>
+            <li>No fim, siga os "vim de" da chegada até a largada e inverta.</li>
+          </ol>
+
+          <div class="interativo" data-demo="aEstrela"></div>
+          <p class="legenda-fig">
+            Azul: células expandidas (tiradas da lista). Amarelo: o caminho final. O A* é a função
+            <code>aEstrela</code> do núcleo rodando numa grade de uma camada só.
+          </p>
+          <p>
+            Compare os três: o Dijkstra expande quase o mapa todo; o A* expande uma faixa em direção
+            ao destino e acha o mesmo custo. A <b>busca gulosa</b> só olha h (ignora quanto já
+            andou): é rapidíssima em campo aberto, mas no labirinto padrão entra no "U" de frente
+            para o destino, e o caminho que sai é mais longo. Ela não é ótima porque esquece g. Com
+            a margem em zero, o caminho raspa as quinas; com margem, ele se afasta.
+          </p>
+          <details class="nivel matematica">
+            <summary>
+              <span class="rotulo">matemática</span>Por que o A* acha o ótimo, e por que não cortar
+              quinas
+            </summary>
+            <div class="corpo">
+              <p>
+                Se h é <b>consistente</b> (h(n) ≤ custo(n, m) + h(m) para todo vizinho m, uma
+                "desigualdade triangular"), os valores de f ao longo de qualquer caminho nunca
+                diminuem. Então, quando uma célula sai da lista, não existe caminho mais barato até
+                ela por fora, e quando a chegada sai, seu g é ótimo. A octil é consistente.
+              </p>
+              <p>
+                <b>Cortar quina</b>: andar na diagonal entre duas células ocupadas que se tocam pelo
+                canto. O ponto passaria, o drone não. O projeto só aceita um passo diagonal se todas
+                as células "no meio" estiverem livres; junto com a inflação, isso garante que o
+                <i>segmento</i> inteiro está livre, não só os centros (demonstração em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase3-planejamento.md"
+                  ><code>docs/fase3-planejamento.md</code></a
+                >).
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/planning/aEstrela.ts"
+                  ><code>src/planning/aEstrela.ts</code></a
+                >
+                (o laço acima, com heap binário em <code>heapMin.ts</code>),
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/planning/inflacao.ts"
+                  ><code>inflacao.ts</code></a
+                >
+                (C-space) e a grade em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/gradeVoxels.ts"
+                  ><code>src/world/gradeVoxels.ts</code></a
+                >.
+              </p>
+            </div>
+          </details>
+          <div class="nas-fases">
+            Na <a href="./fase3.html">Fase 3</a>, o A* 3D atravessa um labirinto de voxels e a linha
+            de visada tira os pontos desnecessários do caminho. Nas fases
+            <a href="./fase5.html">5</a>, <a href="./fase6.html">6</a> e
+            <a href="./fase6b.html">extra</a>, ele roda de novo várias vezes por segundo, sempre que
+            o mapa muda.
+          </div>
+        </section>
+
+        <section id="rrt">
+          <h3>RRT e RRT*: planejar sorteando</h3>
+          <div class="intuicao">
+            Em vez de dividir o mundo em células, o <b>RRT</b> cresce uma árvore a partir da largada
+            sorteando pontos: sorteia um lugar qualquer, pega o galho mais perto e estica um pouco
+            em direção a ele, se não bater em nada. A árvore se espalha sozinha pelo espaço livre. O
+            <b>RRT*</b> faz o mesmo, mas a cada ponto novo "reorganiza os galhos" vizinhos para
+            encurtar caminhos, e com o tempo o caminho tende ao mais curto.
+          </div>
+          <h4>O RRT em quatro passos</h4>
+          <ol>
+            <li>
+              Sorteie um ponto q<sub>rand</sub> (em 5% das vezes, o próprio destino, para puxar a
+              árvore).
+            </li>
+            <li>Ache o nó da árvore mais perto dele, q<sub>near</sub>.</li>
+            <li>
+              Ande de q<sub>near</sub> em direção a q<sub>rand</sub> no máximo um passo η: esse é
+              q<sub>new</sub>.
+            </li>
+            <li>
+              Se o segmento q<sub>near</sub> → q<sub>new</sub> está livre, q<sub>new</sub> entra na
+              árvore, filho de q<sub>near</sub>.
+            </li>
+          </ol>
+          <p>
+            Por que funciona: pontos sorteados caem com mais frequência nas regiões grandes e
+            vazias, e o nó mais perto deles está na "borda" da árvore. A árvore é empurrada para o
+            que ainda não explorou (por isso o nome, <i>Rapidly-exploring Random Tree</i>). Ele acha
+            um caminho depressa, mesmo em espaços enormes e com muitas dimensões, mas o caminho é
+            torto e não melhora com o tempo.
+          </p>
+          <h4>O que o RRT* acrescenta</h4>
+          <ul>
+            <li>
+              <b>Escolher o melhor pai:</b> entre os nós a até um raio r de q<sub>new</sub>, liga
+              q<sub>new</sub> ao que dá o menor custo total desde a largada, não ao mais perto.
+            </li>
+            <li>
+              <b>Religar:</b> para cada vizinho, se passar por q<sub>new</sub> deixa o caminho dele
+              mais curto, troca o pai dele para q<sub>new</sub>.
+            </li>
+          </ul>
+          <p>
+            O raio encolhe conforme a árvore cresce (r ∝ √(ln n / n) em 2D), o que mantém o custo
+            por iteração baixo. Karaman e Frazzoli (2011) provaram que, com amostras suficientes, o
+            custo converge para o ótimo.
+          </p>
+          <div class="interativo" data-demo="rrt"></div>
+          <p class="legenda-fig">
+            Azul: a árvore. Amarelo: o melhor caminho até o círculo vermelho. Embaixo, o custo do
+            melhor caminho a cada amostra. Código em <code>src/planning/rrt.ts</code>, com RNG de
+            seed (mesma seed, mesma árvore).
+          </p>
+          <p>
+            Compare: no RRT o custo cai em degraus e para; no RRT* ele continua descendo e a árvore
+            vira um "leque" de linhas retas saindo da largada. O botão de passagem estreita mostra o
+            ponto fraco dos dois: a chance de sortear um ponto dentro de uma fenda fina é pequena, e
+            a árvore demora para achar a passagem.
+          </p>
+          <h4>Por que o projeto usa A*, e não RRT*</h4>
+          <p>
+            Para um drone dentro de prédios, com um mapa de voxels de 0,5 m, o A* em grade é
+            <b>determinístico</b> (mesmo mapa, mesmo caminho, fácil de depurar e testar), ótimo na
+            grade e rápido o bastante para replanejar várias vezes por segundo. O RRT* brilha quando
+            o espaço é grande e contínuo, ou tem muitas dimensões (um braço robótico com 7 juntas,
+            onde uma grade seria impossível). A decisão está registrada no ADR-015, e o RRT* aqui
+            serve para comparar as duas famílias.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/planning/rrt.ts"
+                  ><code>src/planning/rrt.ts</code></a
+                >
+                (classe <code>PlanejadorRRT</code>, com o teste de colisão segmento × retângulo de
+                Liang–Barsky). Os testes em <code>tests/planning/rrt.test.ts</code> conferem que o
+                caminho é livre, que o custo do RRT* nunca piora e termina abaixo do RRT, e que o
+                custo guardado em cada nó bate com a soma das arestas depois de religar.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="trajetoria">
+          <h3>Do caminho à trajetória: minimum snap</h3>
+          <div class="intuicao">
+            O A* devolve uma linha quebrada. Para seguir uma quina, o drone teria que parar, virar e
+            acelerar de novo. Uma <b>trajetória</b> é uma curva suave com tempo: em cada instante,
+            onde estar, com que velocidade e aceleração. O <b>minimum snap</b> escolhe, entre todas
+            as curvas que passam pelos pontos, a que exige a menor variação dos motores.
+          </div>
+          <h4>Por que "snap"</h4>
+          <p>
+            Derivadas da posição têm nomes: velocidade, aceleração, <b>jerk</b> (3ª) e
+            <b>snap</b> (4ª). Num drone, cada uma corresponde a algo físico:
+          </p>
+          <table>
+            <tr>
+              <th>Derivada</th>
+              <th>No drone</th>
+            </tr>
+            <tr>
+              <td>aceleração</td>
+              <td>inclinação e empuxo (vimos no controle: para acelerar, inclina)</td>
+            </tr>
+            <tr>
+              <td>jerk</td>
+              <td>velocidade angular (quão rápido ele muda a inclinação)</td>
+            </tr>
+            <tr>
+              <td>snap</td>
+              <td>aceleração angular, ou seja, torque, ou seja, diferença entre motores</td>
+            </tr>
+          </table>
+          <p>
+            Minimizar o snap (∫ |p⁗(t)|² dt) é pedir uma curva em que os motores mudem o mínimo
+            possível. Mellinger e Kumar (2011) mostraram que isso funciona muito bem para
+            quadricópteros.
+          </p>
+          <h4>Como se calcula</h4>
+          <p>
+            A conta de cálculo de variações mostra que a curva ótima, entre dois pontos, é um
+            polinômio de grau 7 no tempo. Com vários pontos, é um polinômio de grau 7 por trecho,
+            colados de modo que posição, velocidade, aceleração e até a 6ª derivada sejam contínuas
+            nos pontos do meio. Cada trecho tem 8 coeficientes, e as condições (passar pelos pontos,
+            começar e terminar parado, derivadas contínuas) dão exatamente uma equação por
+            coeficiente. Resolver a trajetória é <b>resolver um sistema linear</b>, sem otimizador.
+          </p>
+          <p>
+            Falta um ingrediente: <b>quanto tempo</b> dar a cada trecho. Pouco tempo, e a curva pede
+            velocidades e acelerações impossíveis; muito, e o voo fica lento. Esticar todos os
+            tempos por k não muda o desenho da curva, só divide a velocidade por k e a aceleração
+            por k². O projeto usa isso para encaixar a trajetória nos limites (3 m/s, 5 m/s²,
+            ADR-018).
+          </p>
+          <div class="interativo" data-demo="snap"></div>
+          <p class="legenda-fig">
+            Tracejado: as retas entre os pontos (o que o A* entrega). Azul: a trajetória do núcleo
+            (<code>gerarTrajetoria</code>). Embaixo, velocidade e aceleração ao longo do tempo; as
+            linhas tracejadas são os limites. Com a escala em ×1, os tempos são os que o simulador
+            escolhe (<code>trajetoriaNosLimites</code>), encostando no limite mais apertado.
+          </p>
+          <p>
+            Compare com "retas parando nos pontos" (o modo da Fase 3): a velocidade vai a zero em
+            cada quina, e o voo demora mais. Com "pouco tempo", a mesma curva estoura os limites. No
+            zigue-zague, a trajetória abre para fora das quinas: na Fase 4, quando essa abertura
+            bateria numa parede, um ponto extra é inserido no meio do trecho para puxar a curva de
+            volta.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">matemática</span>Contando as equações</summary>
+            <div class="corpo">
+              <p>Para M trechos de grau 7 (8 coeficientes cada, 8M incógnitas):</p>
+              <table>
+                <tr>
+                  <th>Onde</th>
+                  <th>Equações</th>
+                  <th>Quantas</th>
+                </tr>
+                <tr>
+                  <td>largada</td>
+                  <td>posição; velocidade = aceleração = jerk = 0</td>
+                  <td>4</td>
+                </tr>
+                <tr>
+                  <td>chegada</td>
+                  <td>idem</td>
+                  <td>4</td>
+                </tr>
+                <tr>
+                  <td>cada ponto do meio</td>
+                  <td>posição dos dois lados + continuidade da 1ª à 6ª derivada</td>
+                  <td>8 × (M − 1)</td>
+                </tr>
+                <tr>
+                  <td><b>total</b></td>
+                  <td></td>
+                  <td><b>8M</b></td>
+                </tr>
+              </table>
+              <p>
+                Com um trecho só, a solução tem forma fechada: p(τ) = p₀ + (p₁ − p₀)·(35τ⁴ − 84τ⁵ +
+                70τ⁶ − 20τ⁷), com τ = t/T. O minimum jerk é o mesmo raciocínio com grau 5: 10τ³ −
+                15τ⁴ + 6τ⁵.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/planning/trajetoria.ts"
+                  ><code>src/planning/trajetoria.ts</code></a
+                >
+                (monta e resolve o sistema), <code>limitesTrajetoria.ts</code> (alocação de tempo) e
+                <code>trajetoriaSegura.ts</code> (a correção de colisão). Explicação completa em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase4-trajetoria.md"
+                  ><code>docs/fase4-trajetoria.md</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================ SEGUNDA LEVA -->
+        <section id="em-breve">
+          <h2>Em breve: a segunda leva</h2>
+          <p>As outras quatro paradas do voo, com o mesmo formato:</p>
+          <ul>
+            <li>
+              <b>Percepção:</b> como o LIDAR mede distâncias com raios, o mapa de ocupação com
+              log-odds (somar evidências de "livre" e "ocupado"), o sensor de alcance e o rastreador
+              α-β, e a bússola da fase extra.
+            </li>
+            <li>
+              <b>Mundo:</b> cenários, voxels, raycasting (como saber onde um raio bate), colisão e
+              obstáculos que se movem.
+            </li>
+            <li>
+              <b>Simulação:</b> passo fixo e o acumulador, determinismo com seed, episódios e
+              missões, e como o laço junta percepção, planejamento e controle.
+            </li>
+            <li>
+              <b>Render e UI:</b> o que é o Three.js (cena, câmera, malhas, luz), a conversão de ENU
+              para o "y para cima", Vite, lil-gui e uPlot.
+            </li>
+          </ul>
+        </section>
+
+        <!-- ================================================================ GLOSSÁRIO -->
+        <section id="glossario">
+          <h2>Glossário</h2>
+          <dl class="glossario">
+            <dt id="g-admissivel">Heurística admissível / consistente</dt>
+            <dd>
+              Admissível: nunca superestima o custo que falta. Consistente: além disso, respeita a
+              desigualdade triangular entre vizinhos. Com qualquer uma das duas (com a consistente,
+              sem reabrir células), o A* acha o caminho ótimo.
+            </dd>
+            <dt id="g-antiwindup">Anti-windup</dt>
+            <dd>
+              Parar de acumular o integrador do PID enquanto a saída está saturada. Ver
+              <a href="#pid">PID</a>.
+            </dd>
+            <dt id="g-cascata">Cascata</dt>
+            <dd>
+              Controladores empilhados: a saída do de fora é a referência do de dentro, que é mais
+              rápido. Ver <a href="#cascata">cascata</a>.
+            </dd>
+            <dt id="g-cspace">C-space (espaço de configuração)</dt>
+            <dd>
+              O espaço de todas as poses do robô. Aqui, na prática, o mapa com os obstáculos
+              engordados pela margem, onde o drone vira um ponto.
+            </dd>
+            <dt id="g-cw">CW / CCW</dt>
+            <dd>
+              Sentido horário / anti-horário, visto de cima. Hélices CCW empurram o corpo no sentido
+              CW, e vice-versa.
+            </dd>
+            <dt id="g-dof">DOF (graus de liberdade)</dt>
+            <dd>
+              Quantos números independentes descrevem a pose. Um corpo rígido no espaço tem 6: três
+              de posição e três de orientação.
+            </dd>
+            <dt id="g-empuxo">Empuxo</dt>
+            <dd>
+              A força que uma hélice faz ao empurrar ar, sempre no "cima" do corpo. f =
+              k<sub>F</sub>·Ω².
+            </dd>
+            <dt id="g-enu">ENU</dt>
+            <dd>East-North-Up: o referencial do mundo do projeto. x leste, y norte, z cima.</dd>
+            <dt id="g-euler">Ângulos de Euler</dt>
+            <dd>
+              Rolagem φ, arfagem θ e guinada ψ. No projeto, só para mostrar na tela e para entrada
+              manual.
+            </dd>
+            <dt id="g-feedforward">Feedforward</dt>
+            <dd>
+              Parte do comando calculada de antemão (a partir da trajetória), sem esperar aparecer
+              erro. Complementa a realimentação.
+            </dd>
+            <dt id="g-flu">FLU</dt>
+            <dd>
+              Front-Left-Up: o referencial do corpo. x frente, y esquerda, z cima. Arfagem positiva
+              abaixa o nariz; guinada positiva vira à esquerda.
+            </dd>
+            <dt id="g-gimbal">Gimbal lock</dt>
+            <dd>
+              Perda de um grau de liberdade nos ângulos de Euler quando a arfagem chega a ±90°. Ver
+              <a href="#rotacoes">rotações</a>.
+            </dd>
+            <dt id="g-hamilton">Hamilton (convenção)</dt>
+            <dd>
+              Convenção de quatérnios com i·j = k e q = (w, x, y, z). A outra, JPL, inverte a ordem
+              da multiplicação.
+            </dd>
+            <dt id="g-integrador">Integrador numérico</dt>
+            <dd>
+              Método para avançar o estado no tempo a partir da derivada: Euler, Euler
+              semi-implícito, RK4.
+            </dd>
+            <dt id="g-mixer">Mixer</dt>
+            <dd>
+              Converte (empuxo total, τx, τy, τz) em empuxo de cada motor, respeitando os limites.
+            </dd>
+            <dt id="g-octil">Distância octil</dt>
+            <dd>
+              Custo do caminho mais curto numa grade de 8 vizinhos sem obstáculos: diagonais custam
+              √2, passos retos 1.
+            </dd>
+            <dt id="g-pid">PID</dt>
+            <dd>
+              Controlador proporcional-integral-derivativo. Ver <a href="#pid">PID do zero</a>.
+            </dd>
+            <dt id="g-planicidade">Planicidade diferencial</dt>
+            <dd>
+              Propriedade do quadricóptero: conhecendo a posição e a guinada no tempo (e suas
+              derivadas), dá para calcular todo o estado e os comandos. É o que permite o
+              feedforward.
+            </dd>
+            <dt id="g-quaternio">Quatérnio unitário</dt>
+            <dd>
+              Quatro números (w, x, y, z) com norma 1 que representam uma rotação: w = cos(θ/2), (x,
+              y, z) = sen(θ/2)·eixo.
+            </dd>
+            <dt id="g-rrt">RRT / RRT*</dt>
+            <dd>
+              Planejadores por amostragem que crescem uma árvore sorteando pontos. O RRT* religa a
+              árvore e converge para o caminho ótimo.
+            </dd>
+            <dt id="g-saturacao">Saturação</dt>
+            <dd>
+              Quando um comando passa do que o atuador consegue (um motor não faz menos que 0 nem
+              mais que o máximo) e é cortado.
+            </dd>
+            <dt id="g-snap">Jerk e snap</dt>
+            <dd>
+              3ª e 4ª derivadas da posição. Num drone, ligadas à velocidade angular e ao torque.
+            </dd>
+            <dt id="g-sobressinal">Sobressinal (overshoot)</dt>
+            <dd>Quanto a resposta passa do alvo antes de se acomodar, em % do degrau.</dd>
+            <dt id="g-subatuado">Subatuado</dt>
+            <dd>
+              Com menos entradas que graus de liberdade. O quadricóptero tem 4 motores para 6 DOF:
+              não acelera de lado sem inclinar.
+            </dd>
+            <dt id="g-voxel">Voxel</dt>
+            <dd>
+              "Pixel 3D": um cubo da grade que divide o mundo, livre ou ocupado. No projeto, 0,5 m
+              de lado.
+            </dd>
+            <dt id="g-waypoint">Waypoint</dt>
+            <dd>Ponto de passagem. O A* entrega uma lista deles; a trajetória passa por todos.</dd>
+          </dl>
+        </section>
+
+        <section id="referencias">
+          <h2>Referências</h2>
+          <p>Para ir além, na ordem em que aparecem nesta página:</p>
+          <ul>
+            <li>
+              J. Solà, <i>Quaternion kinematics for the error-state Kalman filter</i> (2017).
+              Quatérnios e convenções, gratuito.
+            </li>
+            <li>
+              R. W. Beard, <i>Quadrotor Dynamics and Control</i> (notas, BYU, 2008). O modelo do
+              drone, passo a passo.
+            </li>
+            <li>
+              Coursera, <i>Robotics: Aerial Robotics</i> (UPenn, V. Kumar). Dinâmica, controle e
+              trajetórias de quadricópteros.
+            </li>
+            <li>
+              K. J. Åström e R. M. Murray, <i>Feedback Systems</i> (gratuito online). Realimentação
+              e PID com calma.
+            </li>
+            <li>
+              Documentação do PX4: arquitetura de controle e mixer. Um sistema real para comparar.
+            </li>
+            <li>
+              Red Blob Games, <i>Introduction to A*</i> (redblobgames.com). A melhor explicação
+              visual de busca em grafos.
+            </li>
+            <li>Hart, Nilsson e Raphael (1968), o artigo original do A*.</li>
+            <li>
+              S. LaValle, <i>Planning Algorithms</i> (gratuito online). RRT e espaço de
+              configuração.
+            </li>
+            <li>
+              Karaman e Frazzoli (2011),
+              <i>Sampling-based Algorithms for Optimal Motion Planning</i> (RRT*).
+            </li>
+            <li>
+              Mellinger e Kumar (2011),
+              <i>Minimum Snap Trajectory Generation and Control for Quadrotors</i>.
+            </li>
+            <li>
+              Richter, Bry e Roy (2016),
+              <i
+                >Polynomial Trajectory Planning for Aggressive Quadrotor Flight in Dense Indoor
+                Environments</i
+              >.
+            </li>
+          </ul>
+          <p class="nota">
+            Escopo completo do projeto em
+            <a href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/escopo.md"
+              ><code>docs/escopo.md</code></a
+            >.
+          </p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="./src/ui/conceitos/main.ts"></script>
+  </body>
+</html>
