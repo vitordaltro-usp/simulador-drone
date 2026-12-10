@@ -211,6 +211,69 @@ export function cenarioFloresta(seed = 7): Cenario {
   return { nome: 'Floresta de colunas', mundo: g, largada, chegada };
 }
 
+// Cenários da fase extra (só a direção do destino). O destino fica "atrás"
+// de uma parede na linha reta da largada: ir direto na direção não basta.
+const BECO_EM_U = [
+  '####################',
+  '#.........C........#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#...############...#',
+  '#...#..........#...#',
+  '#...#..........#...#',
+  '#...#..........#...#',
+  '#...#..........#...#',
+  '#...#..........#...#',
+  '#...#..........#...#',
+  '#...#..........#...#',
+  '#...#..........#...#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#.........S........#',
+  '#..................#',
+  '####################',
+];
+
+const SALA_PORTA_NOS_FUNDOS = [
+  '####################',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#....####..####....#',
+  '#....#........#....#',
+  '#....#........#....#',
+  '#....#........#....#',
+  '#....#........#....#',
+  '#....#...C....#....#',
+  '#....##########....#',
+  '#..................#',
+  '#..................#',
+  '#..................#',
+  '#.........S........#',
+  '#..................#',
+  '#..................#',
+  '####################',
+];
+
+export const cenarioBecoEmU = (): Cenario => cenarioDePlanta('Beco em U', BECO_EM_U);
+export const cenarioSalaFundos = (): Cenario =>
+  cenarioDePlanta('Sala com porta nos fundos', SALA_PORTA_NOS_FUNDOS);
+
+/** Cenários da fase extra: os prontos + dois em que a linha reta engana. */
+export const CENARIOS_DIRECAO: Record<string, () => Cenario> = {
+  'Beco em U': cenarioBecoEmU,
+  'Sala com porta nos fundos': cenarioSalaFundos,
+  Labirinto: cenarioLabirinto,
+  'Parede com passagem': cenarioParede,
+  'Janela no alto': cenarioJanela,
+  'Floresta de colunas': () => cenarioFloresta(),
+  Vazio: cenarioVazio,
+};
+
 export const CENARIOS_PRONTOS: Record<string, () => Cenario> = {
   Labirinto: cenarioLabirinto,
   'Parede com passagem': cenarioParede,
