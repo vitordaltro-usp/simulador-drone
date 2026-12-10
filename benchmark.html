@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Benchmark · Simulador de Drone Autônomo</title>
+  </head>
+  <body class="pagina">
+    <header class="topo">
+      <a href="./index.html" class="marca">Simulador de Drone Autônomo</a>
+      <nav>
+        <a href="./index.html#demos">Demos</a>
+        <a href="./conceitos.html">Por dentro</a>
+        <a href="./benchmark.html" aria-current="page">Benchmark</a>
+        <a href="https://github.com/vitordaltro-usp/simulador-drone">GitHub</a>
+      </nav>
+    </header>
+    <main class="conteudo">
+      <h1>Benchmark: o simulador medido</h1>
+      <p class="lead">
+        Esta página roda o mesmo código das demos, sem desenhar nada, num <i>Web Worker</i>, e mede
+        as métricas da seção 9 do escopo: taxa de sucesso, tempo, caminho, folga até obstáculos,
+        colisões, replanejamentos e tempo de cômputo do planejador; resposta a degrau do
+        controlador; e robustez a massa errada e vento. Mesma seed = mesmo voo, então os números
+        abaixo se repetem em qualquer navegador (menos o tempo de CPU). Os resultados com 10 seeds
+        ficam em
+        <a href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/resultados.md"
+          ><code>docs/resultados.md</code></a
+        >.
+      </p>
+
+      <section>
+        <h2>Navegação</h2>
+        <p>
+          Cinco suítes, uma por fase: mapa conhecido com trajetória suave (Fase 4), obstáculos
+          dinâmicos no nível médio (Fase 5), mapa desconhecido com LIDAR (Fase 6) e só a direção do
+          destino, com a meta virtual e com o Bug de bússola (Fase 6b). Folga = pior caso entre os
+          voos, do centro do drone (raio 0,07 m) à parede ou ao agente.
+        </p>
+        <div class="controles">
+          <label
+            >Seeds por cenário
+            <select id="n">
+              <option>1</option>
+              <option selected>3</option>
+              <option>10</option>
+            </select>
+          </label>
+          <button id="rodar">Rodar</button>
+          <progress id="progresso" value="0" max="1"></progress>
+          <span id="status-nav" class="nota"></span>
+        </div>
+        <div class="tabela"><table id="tabela-nav"></table></div>
+      </section>
+
+      <section>
+        <h2>Resposta a degrau</h2>
+        <p>
+          O drone paira a 1 m e o alvo pula 1 m para o lado (x) ou para cima (z). É o controlador
+          padrão da Fase 2, sem nenhum reajuste.
+        </p>
+        <div class="graficos-degrau">
+          <div id="degrau-x"></div>
+          <div id="degrau-z"></div>
+        </div>
+        <div class="tabela"><table id="tabela-degrau"></table></div>
+      </section>
+
+      <section>
+        <h2>Robustez</h2>
+        <p>
+          Voo da Fase 4 no labirinto com a massa real diferente da que o controlador acredita
+          (linhas) e vento constante para leste (colunas). O escopo pedia ±20% de massa; as bordas
+          da tabela vão além, para mostrar onde o controlador deixa de dar conta. Erro = RMS da
+          distância à referência durante o voo.
+        </p>
+        <div class="tabela"><table id="tabela-robustez"></table></div>
+        <p class="nota" id="nota-robustez"></p>
+      </section>
+    </main>
+    <script type="module" src="./src/ui/benchmark.ts"></script>
+  </body>
+</html>

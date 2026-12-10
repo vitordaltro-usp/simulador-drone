@@ -228,6 +228,14 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 - **Motivo:** mostra, lado a lado, o que o mapa ganha: o Bug anda em círculo no beco em U e no labirinto (0 de 20), e é até mais rápido onde basta contornar.
 - **Alternativas:** Bug2 (exige a linha largada → destino, ou seja, a posição); TangentBug (usa o alcance do sensor, mais perto do método com mapa); campos potenciais (mínimos locais parecidos).
 
+## ADR-030: Benchmark unificado, ensaios de controle e página inicial (Fase 7)
+
+- **Data:** 10/12/2026
+- **Status:** Proposta
+- **Decisão:** `src/sim/benchmark.ts` roda as quatro missões (Fases 4, 5, 6 e 6b, mais o Bug) em todos os cenários com N seeds e mede as métricas da seção 9 do escopo do mesmo jeito para todas: sucesso, tempo, distância voada, folga mínima até parede (centro do drone ao voxel, amostrada a 50 Hz) e até agente, colisões, replanejamentos e CPU por chamada do planejador. `src/sim/ensaios.ts` mede a resposta a degrau e a robustez (massa real de 60% a 140% da nominal × vento de 0 a 6 m/s), sem reajustar o controlador. O mesmo código roda em `npm run benchmark` (Node via `tsx`, escreve `docs/resultados.md`) e em `benchmark.html` (Web Worker). A página inicial vira o portfólio (vídeos de cada fase, números, arquitetura); o hello world da Fase 0 muda para `fase0.html`.
+- **Motivo:** um só conjunto de métricas permite comparar fases e detectar regressões; o Worker deixa a página responsiva; rodar também na linha de comando deixa os números do README reproduzíveis.
+- **Alternativas:** manter os benchmarks separados em cada página (cada um media coisas diferentes); rodar o benchmark na CI (≈ 2 min a mais por push; pode virar um teste noturno).
+
 ---
 
 ## Decisões em aberto

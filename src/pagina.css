@@ -1,0 +1,324 @@
+/*
+ * Páginas de documento (início e benchmark): rolam normalmente, ao contrário
+ * das demos, que ocupam a tela inteira. Mesmas cores das demos.
+ */
+
+body.pagina {
+  margin: 0;
+  overflow: auto;
+  height: auto;
+  background: #11151c;
+  color: #e6e8eb;
+  font-family: system-ui, sans-serif;
+  line-height: 1.55;
+}
+
+.pagina a {
+  color: #00a2c7;
+}
+
+.pagina code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  background: #1c222b;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.pagina .nota {
+  color: #9ba1a6;
+}
+
+/* ---------- barra do topo ---------- */
+
+.topo {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 10px 24px;
+  background: rgb(13 17 23 / 92%);
+  border-bottom: 1px solid #21262d;
+  backdrop-filter: blur(6px);
+}
+
+.topo .marca {
+  color: #e6e8eb;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.topo nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 14px;
+}
+
+.topo nav a {
+  color: #c9d1d9;
+  text-decoration: none;
+}
+
+.topo nav a:hover,
+.topo nav a[aria-current='page'] {
+  color: #00a2c7;
+}
+
+/* ---------- conteúdo ---------- */
+
+.conteudo {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 24px 64px;
+}
+
+.conteudo h1 {
+  font-size: 30px;
+  line-height: 1.2;
+  margin: 16px 0 8px;
+}
+
+.conteudo h2 {
+  font-size: 22px;
+  margin: 40px 0 8px;
+  padding-top: 8px;
+  border-top: 1px solid #21262d;
+}
+
+.conteudo h3 {
+  font-size: 17px;
+  margin: 0 0 4px;
+}
+
+.lead {
+  font-size: 17px;
+  color: #c9d1d9;
+  max-width: 820px;
+}
+
+/* ---------- início: vídeo de abertura ---------- */
+
+.heroi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 28px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.heroi video,
+.cartao video,
+.cartao img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  background: #0d1117;
+}
+
+.botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0 4px;
+}
+
+.botao {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #00a2c7;
+  color: #e6e8eb !important;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.botao.principal {
+  background: #00a2c7;
+  color: #0d1117 !important;
+  font-weight: 600;
+}
+
+/* ---------- números ---------- */
+
+.numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+}
+
+.numero {
+  padding: 12px 14px;
+  background: #161b22;
+  border: 1px solid #21262d;
+  border-radius: 8px;
+}
+
+.numero b {
+  display: block;
+  font-size: 24px;
+  color: #e6e8eb;
+}
+
+.numero span {
+  font-size: 13px;
+  color: #9ba1a6;
+}
+
+/* ---------- cartões das demos ---------- */
+
+.cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: #161b22;
+  border: 1px solid #21262d;
+  border-radius: 10px;
+  color: inherit !important;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+
+.cartao:hover {
+  border-color: #00a2c7;
+}
+
+.cartao p {
+  margin: 0;
+  font-size: 14px;
+  color: #c9d1d9;
+}
+
+.cartao .rotulo {
+  font-size: 12px;
+  color: #ffb224;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cartao video,
+.cartao img {
+  aspect-ratio: 16 / 15;
+  object-fit: cover;
+}
+
+/* ---------- arquitetura ---------- */
+
+.diagrama {
+  overflow-x: auto;
+  padding: 14px 16px;
+  background: #0d1117;
+  border: 1px solid #21262d;
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #c9d1d9;
+}
+
+.colunas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 6px 28px;
+}
+
+.colunas ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* ---------- benchmark ---------- */
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 12px 0;
+}
+
+.controles select,
+.controles button {
+  font: inherit;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid #30363d;
+  background: #161b22;
+  color: #e6e8eb;
+}
+
+.controles button {
+  border-color: #00a2c7;
+  cursor: pointer;
+}
+
+.controles progress {
+  width: 180px;
+}
+
+.tabela {
+  overflow-x: auto;
+}
+
+.tabela table {
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  min-width: 100%;
+}
+
+.tabela th,
+.tabela td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #21262d;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tabela th {
+  color: #9ba1a6;
+  font-weight: 600;
+}
+
+.tabela td.ok {
+  color: #30a46c;
+}
+
+.tabela td.meio {
+  color: #ffb224;
+}
+
+.tabela td.ruim {
+  color: #e5484d;
+}
+
+.graficos-degrau {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin: 12px 0;
+}
+
+.graficos-degrau .uplot {
+  color: #c9d1d9;
+  font-size: 12px;
+}
+
+@media (width <= 760px) {
+  .heroi {
+    grid-template-columns: 1fr;
+  }
+}
