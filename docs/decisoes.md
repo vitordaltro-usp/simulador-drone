@@ -204,6 +204,30 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 - **Motivo:** achado no benchmark da Fase 6. Numa freada o integrador (ki = 1, ADR-013) acumulava ~1 m/s², e ao retomar esse resto empurrava o drone para o lado: 15–25 cm de erro de seguimento por segundos, o bastante para raspar numa coluna. Com a correção, 200 de 200 voos chegaram. Vale também para a Fase 5 (os testes dela continuam passando).
 - **Alternativas:** anti-windup mais forte no PID (afetaria todas as fases); integrador só em regime (congelar com erro grande); tirar o ki da velocidade (o ADR-013 mostrou que ele é necessário com massa errada).
 
+## ADR-027: Bússola contínua e marcador do destino (D15, D16)
+
+- **Data:** 10/12/2026
+- **Status:** Aceita (confirmada pelo Vitor em 10/12/2026)
+- **Decisão:** na fase extra o drone recebe, a cada varredura, a direção unitária 3D até o destino (azimute e elevação), nunca a distância, com ruído angular opcional. O destino tem um marcador reconhecido a até 6 m, com linha de visada livre no mundo verdadeiro; visto o marcador, o drone passa a saber a posição do destino. Detalhes em [fase6b-direcao.md](fase6b-direcao.md), seção 1.
+- **Motivo:** a direção contínua é o que um rádio-farol daria, e deixa o problema solucionável e mensurável. O marcador dá um fim claro ao voo e imita um alvo visual.
+- **Alternativas:** direção só na largada (o drone não sabe se já passou do destino); direção + distância (quase a Fase 6); chegar por distância conhecida (sem marcador).
+
+## ADR-028: Meta virtual na direção, fronteiras de reserva e A\* repetido (D17)
+
+- **Data:** 10/12/2026
+- **Status:** Aceita (confirmada pelo Vitor em 10/12/2026)
+- **Decisão:** a cada 0,5 s um Dijkstra a partir do drone no C-space dá o custo até todas as células. A meta virtual é a célula alcançável mais distante no raio horizontal da bússola (nível do drone, ±1 se a elevação passar de 5°). Se ela estiver a menos de 1 m ou já tiver sido vista livre, a meta vira a melhor fronteira (custo + 2 m/rad × ângulo; só vizinhas de lado desconhecidas). A meta atual fica enquanto ainda serve e a nova não custar menos de 70% dela. O navegador da Fase 6 (A\* + minimum snap) leva o drone até a meta; `trocarChegada` troca a meta em voo. Detalhes em [fase6b-direcao.md](fase6b-direcao.md), seção 2.
+- **Motivo:** reaproveita o A\* e o navegador já revisados. Chegou em 70 de 70 voos (e 70 de 70 com 5° de ruído na bússola), com 0–12% a mais de tempo que a Fase 6, que sabia a posição do destino.
+- **Alternativas:** D\* Lite (mesmo resultado com 2 400 células, bem mais código); só fronteiras (exploraria tudo, devagar); triangular o destino com várias leituras da bússola (viraria a Fase 6).
+
+## ADR-029: Bug de bússola como comparação
+
+- **Data:** 10/12/2026
+- **Status:** Aceita (confirmada pelo Vitor em 10/12/2026, junto com a D17)
+- **Decisão:** um piloto reativo sem mapa, em altura fixa: voa na direção enquanto o corredor à frente está livre, contorna com a parede à direita a 0,6 m (pelo ponto de parede mais perto) e sai quando a direção do destino fica livre e aponta para longe da parede. A página permite voar os dois juntos. Detalhes em [fase6b-direcao.md](fase6b-direcao.md), seção 3.
+- **Motivo:** mostra, lado a lado, o que o mapa ganha: o Bug anda em círculo no beco em U e no labirinto (0 de 20), e é até mais rápido onde basta contornar.
+- **Alternativas:** Bug2 (exige a linha largada → destino, ou seja, a posição); TangentBug (usa o alcance do sensor, mais perto do método com mapa); campos potenciais (mínimos locais parecidos).
+
 ---
 
 ## Decisões em aberto
@@ -216,3 +240,6 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 | D12 | Nome do projeto               | Quando quiser  | (nome provisório: `simulador-drone`)   |
 | D13 | Sensor da Fase 6              | Fase 6         | Decidido (09/12): ADR-023              |
 | D14 | Como tratar o desconhecido    | Fase 6         | Decidido (09/12): ADR-025              |
+| D15 | Como é a direção do destino   | Fase extra     | Decidido (10/12): ADR-027              |
+| D16 | Como saber que chegou         | Fase extra     | Decidido (10/12): ADR-027              |
+| D17 | Busca só com a direção        | Fase extra     | Decidido (10/12): ADR-028              |

@@ -8,6 +8,7 @@ Simulador de quadricóptero autônomo que roda inteiro no navegador: física 6-D
 - [`fase3.html`](https://vitordaltro-usp.github.io/simulador-drone/fase3.html): editor de mapa de voxels, A* 3D com margem de segurança e simplificação do caminho, voo autônomo até a chegada e detecção de colisão
 - [`fase5.html`](https://vitordaltro-usp.github.io/simulador-drone/fase5.html): pássaros e pessoas se movendo, sensor de alcance, previsão por velocidade constante, replanejamento em voo e camada reativa; "gerar surpresa", três níveis e benchmark por seed
 - [`fase6.html`](https://vitordaltro-usp.github.io/simulador-drone/fase6.html): o drone começa sem mapa e atravessa o cenário com um LIDAR simulado; nuvem de pontos, mapa de ocupação (log-odds) sobre o mundo verdadeiro, presets de sensor e benchmark
+- [`fase6b.html`](https://vitordaltro-usp.github.io/simulador-drone/fase6b.html): fase extra; o drone só sabe a direção do destino (bússola) e descobre o mapa com o LIDAR; meta virtual e fronteiras × Bug de bússola, voando juntos
 - [`fase4.html`](https://vitordaltro-usp.github.io/simulador-drone/fase4.html): trajetória minimum snap pelos waypoints do A*, nos limites físicos (velocidade, aceleração, empuxo, inclinação), com feedforward por planicidade diferencial; compara com o voo parando da Fase 3
 - [`fase1.html`](https://vitordaltro-usp.github.io/simulador-drone/fase1.html): drone planar seguindo o mouse, com sliders de ganhos e telemetria ao vivo
 - [`index.html`](https://vitordaltro-usp.github.io/simulador-drone/): hello world 3D da Fase 0, com as convenções de eixos e motores
@@ -55,6 +56,7 @@ As pastas do núcleo (`core` a `sim`) não podem usar Three.js, DOM nem `Math.ra
 - [Fase 4: trajetória suave](docs/fase4-trajetoria.md): minimum snap como sistema linear, alocação de tempo, correção de colisão e feedforward
 - [Fase 5: obstáculos dinâmicos](docs/fase5-dinamicos.md): agentes com seed, sensor e rastreador α-β, conflito no tempo, replanejamento em voo, camada reativa, benchmark e falhas
 - [Fase 6: LIDAR e ambiente desconhecido](docs/fase6-lidar.md): raycasting, log-odds e modelo inverso do sensor, planejamento otimista, regra do "já visto", benchmark por sensor
+- [Fase extra: só a direção do destino](docs/fase6b-direcao.md): bússola e marcador, meta virtual na direção, fronteiras, compromisso, Bug de bússola e benchmark lado a lado
 
 A solução de referência da física (seção 9 do escopo) fica em `tools/referencia_quad.py` (Python + SciPy); o resultado salvo em `tests/fixtures/` é comparado com o simulador nos testes.
 

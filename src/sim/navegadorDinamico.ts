@@ -193,12 +193,16 @@ export class NavegadorDinamico {
   replanejamentosMapa = 0;
   /** Fase 6: o mapa de crença mudou e a trajetória ainda não foi conferida */
   private mapaPendente = false;
+  /** Fase extra: a chegada mudou com o drone seguindo; replanejar no próximo ciclo */
+  private replanejarJa = false;
+  /** a chegada para a qual a trajetória atual foi planejada */
+  private chegadaPlanejada: Indice3 | null = null;
 
   constructor(
     readonly sim: Simulador3D,
     /** mapa de crença ESTÁTICO (o que o drone sabe das paredes) */
     readonly crencaEstatica: GradeVoxels,
-    readonly chegada: Indice3,
+    public chegada: Indice3,
     config: Partial<ConfigNavegador> = {},
   ) {
     this.config = { ...NAVEGADOR_PADRAO, ...config };
@@ -325,6 +329,34 @@ export class NavegadorDinamico {
   }
 
   /**
+   * Fase extra (exploração por direção): troca o destino em voo. A meta
+   * virtual muda conforme o drone descobre o mapa. Seguindo: força um
+   * replanejamento no próximo ciclo (do estado atual, emendando suave).
+   * Parado (esperando, freando ou chegou na meta antiga): volta a
+   * "esperando" e tenta um plano novo já no próximo ciclo.
+   */
+  trocarChegada(c: Indice3): void {
+    this.chegada = c;
+    if (this.estado === 'seguindo' && this.sim.trajetoria) {
+      this.replanejarJa = true;
+      return;
+    }
+    if (this.estado === 'chegou' || this.estado === 'sem-caminho') this.trocarChegadaParado();
+    this.ultimaTentativaParado = -Infinity;
+  }
+
+  /** Segura posição onde está e passa a "esperando" (tenta um plano já). */
+  private trocarChegadaParado(): void {
+    this.pontoDeEspera = this.sim.estado.pos_W;
+    const psi = this.sim.trajetoria?.rumo ?? guinada(this.sim.estado.q_WB);
+    this.sim.definirTrajetoria(null);
+    this.sim.alvo = { pos_W: this.pontoDeEspera, psi };
+    this.sim.mudarModo('posicao');
+    this.estado = 'esperando';
+    this.ultimaTentativaParado = -Infinity;
+  }
+
+  /**
    * Fase 6: avisa que o mapa de crença (`crencaEstatica`, que o LIDAR
    * atualiza no lugar) ganhou paredes novas. No próximo ciclo o navegador
    * confere se o resto da trajetória ainda passa com a margem; se não,
@@ -389,6 +421,7 @@ export class NavegadorDinamico {
     this.sim.definirTrajetoria(seg);
     this.sim.mudarModo('posicao');
     this.trajetoriaAtual = r;
+    this.chegadaPlanejada = this.chegada;
     this.estado = 'seguindo';
     this.ultimoReplanejamento = tempo;
   }
@@ -569,6 +602,12 @@ export class NavegadorDinamico {
         this.evento('chegou', `Chegou em ${tempo.toFixed(1)} s.`);
         return;
       }
+      // Fase extra: a chegada mudou e a trajetória antiga acabou longe dela
+      // (o replanejamento em voo falhou). Para e planeja de novo, parado.
+      if (seg.terminou && this.chegada !== this.chegadaPlanejada) {
+        this.trocarChegadaParado();
+        return;
+      }
       if (!emTrajetoria) return;
 
       const desdeUltimo = tempo - this.ultimoReplanejamento;
@@ -580,7 +619,14 @@ export class NavegadorDinamico {
       }
       const periodico =
         c.intervaloPeriodico > 0 && obstaculos.length > 0 && desdeUltimo >= c.intervaloPeriodico;
-      if (!(conflito && desdeUltimo >= c.intervaloMinimo) && !periodico && !bloqueada) {
+      const novaChegada = this.replanejarJa;
+      this.replanejarJa = false;
+      if (
+        !(conflito && desdeUltimo >= c.intervaloMinimo) &&
+        !periodico &&
+        !bloqueada &&
+        !novaChegada
+      ) {
         // Fase 6: não entrar em espaço que o sensor ainda não viu.
         const v = norma(seg.referencia.vel_W ?? ZERO);
         if (!this.frenteVista(seg.trajetoria, tempo - seg.t0, v)) {
@@ -606,12 +652,17 @@ export class NavegadorDinamico {
             ? `Conflito previsto com o obstáculo ${conflito.id} em ${(conflito.tempo - tempo).toFixed(1)} s: replanejou.`
             : bloqueada
               ? 'O mapa mostrou uma parede no caminho: replanejou.'
-              : 'Replanejamento periódico.',
+              : novaChegada
+                ? 'Meta nova: replanejou.'
+                : 'Replanejamento periódico.',
         );
       } else if (conflito || bloqueada) {
         this.frear(`não achou desvio (${t.motivo})`);
       } else {
         this.ultimoReplanejamento = tempo; // periódico falhou: segue o plano atual
+        // Meta nova que não deu para emendar em voo: tenta de novo depois
+        // do intervalo mínimo (e, se a trajetória antiga acabar, parado).
+        if (novaChegada) this.replanejarJa = true;
       }
       return;
     }
