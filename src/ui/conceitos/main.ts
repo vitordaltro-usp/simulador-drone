@@ -1,5 +1,13 @@
+import 'katex/dist/katex.min.css';
+import renderMathInElement from 'katex/contrib/auto-render';
 import './conceitos.css';
 import { demoAEstrela } from './demoAEstrela';
+import { demoLidar } from './demoLidar';
+import { demoLogOdds } from './demoLogOdds';
+import { demoPassoFixo } from './demoPassoFixo';
+import { demoRastreador } from './demoRastreador';
+import { demoRaycast } from './demoRaycast';
+import { demoThree } from './demoThree';
 import { demoIntegradores } from './demoIntegradores';
 import { demoMixer } from './demoMixer';
 import { demoPID } from './demoPID';
@@ -12,6 +20,19 @@ import { demoSnap } from './demoSnap';
 // Cada interativo só é montado quando chega perto da tela, e só anima
 // enquanto está visível (ver animarQuandoVisivel em util.ts).
 
+// Equações em LaTeX no HTML: $$…$$ em bloco e \(…\) no meio do texto.
+const principal = document.querySelector('main');
+if (principal) {
+  renderMathInElement(principal, {
+    delimiters: [
+      { left: '$$', right: '$$', display: true },
+      { left: '\\(', right: '\\)', display: false },
+    ],
+    macros: { '\\sen': '\\operatorname{sen}' },
+    throwOnError: false,
+  });
+}
+
 const DEMOS: Record<string, (raiz: HTMLElement) => void> = {
   quaternio: demoQuaternio,
   integradores: demoIntegradores,
@@ -22,6 +43,12 @@ const DEMOS: Record<string, (raiz: HTMLElement) => void> = {
   aEstrela: demoAEstrela,
   rrt: demoRRT,
   snap: demoSnap,
+  raycast: demoRaycast,
+  lidar: demoLidar,
+  logOdds: demoLogOdds,
+  rastreador: demoRastreador,
+  passoFixo: demoPassoFixo,
+  three: demoThree,
 };
 
 const montar = new IntersectionObserver(

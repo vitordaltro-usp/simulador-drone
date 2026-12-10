@@ -171,21 +171,26 @@ code {
 }
 
 .eq {
-  margin: 10px 0;
-  padding: 10px 14px;
+  margin: 12px 0;
+  padding: 6px 14px;
   border-left: 3px solid var(--azul);
   background: #121820;
-  font-family: 'Cambria Math', 'STIX Two Math', Georgia, serif;
-  font-size: 1.08em;
   overflow-x: auto;
-  white-space: pre;
-  line-height: 1.6;
+  overflow-y: hidden;
+}
+
+.eq .katex-display {
+  margin: 0.6em 0;
+}
+
+.katex {
+  font-size: 1.08em;
 }
 
 .saida .eq {
   margin: 4px 0;
   padding: 4px 8px;
-  white-space: normal;
+  font-family: 'Cambria Math', 'STIX Two Math', Georgia, serif;
 }
 
 table {
