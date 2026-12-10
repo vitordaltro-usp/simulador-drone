@@ -11,6 +11,7 @@ import {
   grafico,
   montarInterativo,
   slider,
+  t,
 } from './util';
 
 /**
@@ -74,20 +75,32 @@ export function demoLogOdds(raiz: HTMLElement): void {
       tela.ctx,
       { x: 0, y: h * 0.55, w: tela.largura, h: h * 0.45 },
       [
-        { x: k, y: ingenuo, cor: CORES.roxo, rotulo: 'só a última medida', tracejada: true },
-        { x: k, y: ps, cor: CORES.azul, rotulo: 'p(ocupada)' },
+        {
+          x: k,
+          y: ingenuo,
+          cor: CORES.roxo,
+          rotulo: t('só a última medida', 'last measurement only'),
+          tracejada: true,
+        },
+        { x: k, y: ps, cor: CORES.azul, rotulo: t('p(ocupada)', 'p(occupied)') },
       ],
-      { xMin: 0, xMax: N, yMin: -0.05, yMax: 1.05, rotuloX: 'varredura (a porta abre na 40ª)' },
+      {
+        xMin: 0,
+        xMax: N,
+        yMin: -0.05,
+        yMax: 1.05,
+        rotuloX: t('varredura (a porta abre na 40ª)', 'scan (the door opens at the 40th)'),
+      },
     );
     saida.innerHTML = `
-      <div>Cada medida "ocupada" soma <b>${fmt(c.lOcupado, 2)}</b>; cada "livre" soma <b>${fmt(c.lLivre, 2)}</b>.</div>
-      <div>L preso em [${fmt(c.lMin, 1)}, ${fmt(c.lMax, 1)}]: ${est.limitar ? 'sim' : '<b class="aviso">não</b>'}</div>
-      <div>Depois que a porta abriu, o mapa levou <b>${Number.isNaN(virouLivre) ? 'mais de 40' : virouLivre}</b> varreduras para marcar a célula como livre.</div>
-      <div class="nota">Linhas vermelha e verde: a partir delas a célula conta como ocupada ou livre. Entre elas, "não sei".</div>`;
+      <div>${t('Cada medida "ocupada" soma', 'Each "occupied" measurement adds')} <b>${fmt(c.lOcupado, 2)}</b>; ${t('cada "livre" soma', 'each "free" one adds')} <b>${fmt(c.lLivre, 2)}</b>.</div>
+      <div>${t('L preso em', 'L clamped to')} [${fmt(c.lMin, 1)}, ${fmt(c.lMax, 1)}]: ${est.limitar ? t('sim', 'yes') : `<b class="aviso">${t('não', 'no')}</b>`}</div>
+      <div>${t('Depois que a porta abriu, o mapa levou', 'After the door opened, the map took')} <b>${Number.isNaN(virouLivre) ? t('mais de 40', 'more than 40') : virouLivre}</b> ${t('varreduras para marcar a célula como livre.', 'scans to mark the cell as free.')}</div>
+      <div class="nota">${t('Linhas vermelha e verde: a partir delas a célula conta como ocupada ou livre. Entre elas, "não sei".', 'Red and green lines: beyond them the cell counts as occupied or free. Between them, "don\'t know".')}</div>`;
   }
 
   slider(controles, {
-    rotulo: 'Acerto do sensor',
+    rotulo: t('Acerto do sensor', 'Sensor accuracy'),
     min: 0.55,
     max: 1,
     passo: 0.01,
@@ -95,17 +108,22 @@ export function demoLogOdds(raiz: HTMLElement): void {
     formato: (v) => `${fmt(v * 100, 0)} %`,
     aoMudar: (v) => ((est.acerto = v), desenhar()),
   });
-  const cLim = caixaMarcar(controles, 'Limitar L (lMin, lMax)', est.limitar, (v) => {
-    est.limitar = v;
-    desenhar();
-  });
+  const cLim = caixaMarcar(
+    controles,
+    t('Limitar L (lMin, lMax)', 'Clamp L (lMin, lMax)'),
+    est.limitar,
+    (v) => {
+      est.limitar = v;
+      desenhar();
+    },
+  );
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Outros erros (nova seed)', () => {
+  botao(botoes, t('Outros erros (nova seed)', 'Other errors (new seed)'), () => {
     est.seed++;
     desenhar();
   });
-  botaoQuebrar(botoes, 'Mapa teimoso (sem limite)', () => {
+  botaoQuebrar(botoes, t('Mapa teimoso (sem limite)', 'Stubborn map (no clamp)'), () => {
     cLim.checked = false;
     est.limitar = false;
     desenhar();

@@ -12,6 +12,7 @@ import {
   montarInterativo,
   seletor,
   slider,
+  t,
 } from './util';
 
 /** RRT × RRT* (src/planning/rrt.ts) crescendo ao vivo, com o custo ao longo do tempo. */
@@ -107,23 +108,30 @@ export function demoRRT(raiz: HTMLElement): void {
     grafico(
       ctx,
       { x: 0, y: hMapa, w: tela.largura, h: tela.altura - hMapa },
-      [{ x: hist.n, y: hist.custo, cor: CORES.amarelo, rotulo: 'custo do melhor caminho (m)' }],
-      { xMin: 0, xMax: Math.max(200, plan.amostras), rotuloX: 'amostras' },
+      [
+        {
+          x: hist.n,
+          y: hist.custo,
+          cor: CORES.amarelo,
+          rotulo: t('custo do melhor caminho (m)', 'best path cost (m)'),
+        },
+      ],
+      { xMin: 0, xMax: Math.max(200, plan.amostras), rotuloX: t('amostras', 'samples') },
     );
     const linha = Math.hypot(
       plan.cfg.destino.x - plan.cfg.inicio.x,
       plan.cfg.destino.y - plan.cfg.inicio.y,
     );
     saida.innerHTML = `
-      <div><b>${est.estrela ? 'RRT*' : 'RRT'}</b> · ${plan.amostras} amostras · ${plan.nos.length} nós</div>
-      <div>Primeiro caminho na amostra: <b>${plan.primeiroCaminho > 0 ? plan.primeiroCaminho : '…'}</b></div>
-      <div>Custo atual: <b>${Number.isFinite(plan.custoMelhor()) ? fmt(plan.custoMelhor(), 2) + ' m' : '…'}</b> (linha reta, ignorando paredes: ${fmt(linha, 2)} m)</div>
-      ${est.estrela ? `<div>Raio de vizinhança agora: ${fmt(plan.raio(), 2)} m</div>` : ''}`;
+      <div><b>${est.estrela ? 'RRT*' : 'RRT'}</b> · ${plan.amostras} ${t('amostras ·', 'samples ·')} ${plan.nos.length} ${t('nós</div>', 'nodes</div>')}
+      <div>${t('Primeiro caminho na amostra:', 'First path at sample:')} <b>${plan.primeiroCaminho > 0 ? plan.primeiroCaminho : '…'}</b></div>
+      <div>${t('Custo atual:', 'Current cost:')} <b>${Number.isFinite(plan.custoMelhor()) ? fmt(plan.custoMelhor(), 2) + ' m' : '…'}</b> ${t('(linha reta, ignorando paredes:', '(straight line, ignoring walls:')} ${fmt(linha, 2)} m)</div>
+      ${est.estrela ? `<div>${t('Raio de vizinhança agora:', 'Neighborhood radius now:')} ${fmt(plan.raio(), 2)} m</div>` : ''}`;
   }
 
   seletor(
     controles,
-    'Algoritmo',
+    t('Algoritmo', 'Algorithm'),
     [
       ['estrela', 'RRT*'],
       ['simples', 'RRT'],
@@ -136,11 +144,11 @@ export function demoRRT(raiz: HTMLElement): void {
   );
   seletor(
     controles,
-    'Cenário',
+    t('Cenário', 'Scenario'),
     [
-      ['paredes', 'Duas paredes'],
-      ['floresta', 'Floresta de pilares'],
-      ['passagem', 'Passagem estreita'],
+      ['paredes', t('Duas paredes', 'Two walls')],
+      ['floresta', t('Floresta de pilares', 'Pillar forest')],
+      ['passagem', t('Passagem estreita', 'Narrow passage')],
     ] as const,
     'paredes',
     (v) => {
@@ -149,7 +157,7 @@ export function demoRRT(raiz: HTMLElement): void {
     },
   );
   slider(controles, {
-    rotulo: 'Passo de extensão',
+    rotulo: t('Passo de extensão', 'Extension step'),
     min: 0.2,
     max: 2,
     passo: 0.1,
@@ -161,7 +169,7 @@ export function demoRRT(raiz: HTMLElement): void {
     },
   });
   slider(controles, {
-    rotulo: 'Amostras por quadro',
+    rotulo: t('Amostras por quadro', 'Samples per frame'),
     min: 1,
     max: 60,
     passo: 1,
@@ -172,16 +180,16 @@ export function demoRRT(raiz: HTMLElement): void {
   const botoes = el('div', 'botoes');
   controles.append(botoes);
   let pausado = false;
-  const bPausa = botao(botoes, '⏸ Pausar', () => {
+  const bPausa = botao(botoes, t('⏸ Pausar', '⏸ Pause'), () => {
     pausado = !pausado;
-    bPausa.textContent = pausado ? '▶ Continuar' : '⏸ Pausar';
+    bPausa.textContent = pausado ? t('▶ Continuar', '▶ Resume') : t('⏸ Pausar', '⏸ Pause');
   });
-  botao(botoes, 'Nova seed', () => {
+  botao(botoes, t('Nova seed', 'New seed'), () => {
     est.seed++;
     reiniciar();
   });
-  botao(botoes, 'Reiniciar', reiniciar);
-  botaoQuebrar(botoes, 'Passagem estreita', () => {
+  botao(botoes, t('Reiniciar', 'Reset'), reiniciar);
+  botaoQuebrar(botoes, t('Passagem estreita', 'Narrow passage'), () => {
     est.cenario = 'passagem';
     controles.querySelectorAll('select')[1]!.value = 'passagem';
     reiniciar();

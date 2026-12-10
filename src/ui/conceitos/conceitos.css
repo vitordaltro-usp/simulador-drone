@@ -68,6 +68,40 @@ body.conceitos {
   text-decoration: none;
 }
 
+.idioma {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+
+.idioma > * {
+  padding: 2px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+}
+
+.idioma span {
+  background: #1b2430;
+  color: var(--texto);
+}
+
+#indice .idioma a,
+.idioma a {
+  display: inline;
+  color: var(--suave);
+  text-decoration: none;
+}
+
+.idioma a:hover {
+  color: var(--texto);
+}
+
+.idioma-topo {
+  justify-content: flex-end;
+  margin: 0;
+}
+
 #indice ol {
   margin: 0;
   padding: 0;
@@ -112,6 +146,12 @@ main {
 
 .texto {
   max-width: 760px;
+}
+
+@media (width >= 900px) {
+  .idioma-topo {
+    display: none;
+  }
 }
 
 @media (width < 900px) {
@@ -523,4 +563,18 @@ dl.glossario dt:target {
 main
   :is(h1, h2, h3, h4, p, ul, ol, dl, table, .caixa, .intuicao, .nas-fases, .parada, details, .eq) {
   max-width: 800px;
+}
+
+/* ------------------------------------------------------- versão em inglês */
+
+:lang(en) .intuicao::before {
+  content: 'Intuition';
+}
+
+:lang(en) .nas-fases::before {
+  content: 'In the project phases';
+}
+
+:lang(en) .interativo:empty::before {
+  content: 'Loading demo…';
 }

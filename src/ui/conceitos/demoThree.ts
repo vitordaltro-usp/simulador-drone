@@ -30,6 +30,7 @@ import {
   fmt,
   seletor,
   slider,
+  t,
 } from './util';
 
 /**
@@ -68,7 +69,7 @@ export function demoThree(raiz: HTMLElement): void {
   sol.position.set(3, 5, 2);
   cena.add(ambiente, sol);
   const grade = new GridHelper(6, 12, 0x2a313a, 0x1f252d);
-  grade.name = 'GridHelper (chão)';
+  grade.name = t('GridHelper (chão)', 'GridHelper (ground)');
   cena.add(grade);
 
   // Setas dos eixos: ENU (leste, norte, cima) desenhadas já convertidas.
@@ -79,17 +80,17 @@ export function demoThree(raiz: HTMLElement): void {
     return a;
   };
   const eixos = new Group();
-  eixos.name = 'Eixos ENU';
+  eixos.name = t('Eixos ENU', 'ENU axes');
   eixos.add(
-    seta([1, 0, 0], 0xe5484d, 'x leste'),
-    seta([0, 1, 0], 0x30a46c, 'y norte'),
-    seta([0, 0, 1], 0x3e63dd, 'z cima'),
+    seta([1, 0, 0], 0xe5484d, t('x leste', 'x east')),
+    seta([0, 1, 0], 0x30a46c, t('y norte', 'y north')),
+    seta([0, 0, 1], 0x3e63dd, t('z cima', 'z up')),
   );
   cena.add(eixos);
 
   const material = new MeshStandardMaterial({ color: 0x8b5a3c, roughness: 0.8 });
   const caixa = new Mesh(new BoxGeometry(0.5, 1.5, 0.5), material);
-  caixa.name = 'Mesh (parede)';
+  caixa.name = t('Mesh (parede)', 'Mesh (wall)');
   // parede em ENU (2, 0, 0,75): leste do drone
   caixa.position.set(...posicaoEnuParaThree({ x: 2, y: 0, z: 0.75 }));
   cena.add(caixa);
@@ -100,7 +101,7 @@ export function demoThree(raiz: HTMLElement): void {
   cena.add(drone.raiz);
   const fantasma = criarDroneVisual();
   fantasma.raiz.scale.setScalar(4);
-  fantasma.raiz.name = 'Group (drone sem conversão)';
+  fantasma.raiz.name = t('Group (drone sem conversão)', 'Group (unconverted drone)');
   fantasma.raiz.traverse((o) => {
     const m = (o as Mesh).material as MeshStandardMaterial | undefined;
     if (m && 'transparent' in m) {
@@ -144,19 +145,19 @@ export function demoThree(raiz: HTMLElement): void {
   const mostrar = () => {
     const [x, y, z] = posicaoEnuParaThree(pos_W);
     saida.innerHTML = `
-      <div><b>Grafo de cena</b> (o que o renderer desenha):</div>
+      <div>${t('<b>Grafo de cena</b> (o que o renderer desenha):', '<b>Scene graph</b> (what the renderer draws):')}</div>
       ${arvore(cena)}
-      <div style="margin-top:6px">Drone no núcleo (ENU): (${fmt(pos_W.x, 1)}, ${fmt(pos_W.y, 1)}, ${fmt(pos_W.z, 1)})</div>
-      <div>No Three.js (y para cima): (${fmt(x, 1)}, ${fmt(y, 1)}, ${fmt(z, 1)})</div>
-      ${cena.children.includes(fantasma.raiz) ? '<div class="aviso">O drone transparente recebeu os números de ENU sem conversão: o "norte" virou altura e a altura virou "sul", então ele está no lugar errado e virado para o lado errado.</div>' : ''}`;
+      <div style="margin-top:6px">${t('Drone no núcleo (ENU):', 'Drone in the core (ENU):')} (${fmt(pos_W.x, 1)}, ${fmt(pos_W.y, 1)}, ${fmt(pos_W.z, 1)})</div>
+      <div>${t('No Three.js (y para cima):', 'In Three.js (y up):')} (${fmt(x, 1)}, ${fmt(y, 1)}, ${fmt(z, 1)})</div>
+      ${cena.children.includes(fantasma.raiz) ? `<div class="aviso">${t('O drone transparente recebeu os números de ENU sem conversão: o "norte" virou altura e a altura virou "sul", então ele está no lugar errado e virado para o lado errado.', 'The transparent drone received the ENU numbers without conversion: "north" became height and height became "south", so it is in the wrong place and facing the wrong way.')}</div>` : ''}`;
   };
 
   seletor(
     controles,
-    'Câmera',
+    t('Câmera', 'Camera'),
     [
-      ['persp', 'Perspectiva (como um olho)'],
-      ['orto', 'Ortográfica (sem perspectiva)'],
+      ['persp', t('Perspectiva (como um olho)', 'Perspective (like an eye)')],
+      ['orto', t('Ortográfica (sem perspectiva)', 'Orthographic (no perspective)')],
     ] as const,
     'persp',
     (v) => {
@@ -164,7 +165,7 @@ export function demoThree(raiz: HTMLElement): void {
     },
   );
   slider(controles, {
-    rotulo: 'Campo de visão (FOV)',
+    rotulo: t('Campo de visão (FOV)', 'Field of view (FOV)'),
     min: 15,
     max: 110,
     passo: 1,
@@ -176,7 +177,7 @@ export function demoThree(raiz: HTMLElement): void {
     },
   });
   slider(controles, {
-    rotulo: 'Luz ambiente',
+    rotulo: t('Luz ambiente', 'Ambient light'),
     min: 0,
     max: 2,
     passo: 0.05,
@@ -184,8 +185,13 @@ export function demoThree(raiz: HTMLElement): void {
     formato: (v) => fmt(v, 2),
     aoMudar: (v) => (ambiente.intensity = v),
   });
-  caixaMarcar(controles, 'Luz direcional (sol)', true, (v) => (sol.visible = v));
-  caixaMarcar(controles, 'Malha em arame (wireframe)', false, (v) => {
+  caixaMarcar(
+    controles,
+    t('Luz direcional (sol)', 'Directional light (sun)'),
+    true,
+    (v) => (sol.visible = v),
+  );
+  caixaMarcar(controles, t('Malha em arame (wireframe)', 'Wireframe mesh'), false, (v) => {
     material.wireframe = v;
     drone.raiz.traverse((o) => {
       const m = (o as Mesh).material as MeshStandardMaterial | undefined;
@@ -194,14 +200,18 @@ export function demoThree(raiz: HTMLElement): void {
   });
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Só o drone certo', () => {
+  botao(botoes, t('Só o drone certo', 'Only the correct drone'), () => {
     cena.remove(fantasma.raiz);
     mostrar();
   });
-  botaoQuebrar(botoes, 'Esquecer a conversão ENU → Three', () => {
-    cena.add(fantasma.raiz);
-    mostrar();
-  });
+  botaoQuebrar(
+    botoes,
+    t('Esquecer a conversão ENU → Three', 'Forget the ENU → Three conversion'),
+    () => {
+      cena.add(fantasma.raiz);
+      mostrar();
+    },
+  );
 
   animarQuandoVisivel(raiz, (dt) => {
     drone.girarHelices(dt);

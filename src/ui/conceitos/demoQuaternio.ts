@@ -25,6 +25,7 @@ import {
   seletor,
   slider,
   type Slider,
+  t,
 } from './util';
 
 /**
@@ -124,10 +125,10 @@ export function demoQuaternio(raiz: HTMLElement): void {
     const g = (v: number) => fmt((v * 180) / Math.PI, 1) + '°';
     saida.innerHTML = `
       <div class="eq">q = (<b>${fmt(q.w, 3)}</b>, ${fmt(q.x, 3)}, ${fmt(q.y, 3)}, ${fmt(q.z, 3)})</div>
-      <div>|q| = ${fmt(normaQ(q), 4)} (sempre 1: é um quatérnio unitário)</div>
-      <div>w = cos(θ/2), (x, y, z) = sen(θ/2)·eixo</div>
+      <div>|q| = ${fmt(normaQ(q), 4)} ${t('(sempre 1: é um quatérnio unitário)', '(always 1: it is a unit quaternion)')}</div>
+      <div>w = cos(θ/2), (x, y, z) = ${t('sen(θ/2)·eixo', 'sin(θ/2)·axis')}</div>
       <div>Euler Z-Y-X: φ = ${g(e.phi)}, θ = ${g(e.theta)}, ψ = ${g(e.psi)}</div>
-      <div>Frente do drone (x do corpo) no mundo: (${fmt(frente.x)}, ${fmt(frente.y)}, ${fmt(frente.z)})</div>
+      <div>${t('Frente do drone (x do corpo) no mundo:', 'Drone front (body x) in the world:')} (${fmt(frente.x)}, ${fmt(frente.y)}, ${fmt(frente.z)})</div>
       ${nota ? `<div class="aviso">${nota}</div>` : ''}`;
   };
 
@@ -137,10 +138,10 @@ export function demoQuaternio(raiz: HTMLElement): void {
   const deg = (v: number) => `${v.toFixed(0)}°`;
   seletor(
     controles,
-    'Modo',
+    t('Modo', 'Mode'),
     [
-      ['eixo', 'Eixo + ângulo'],
-      ['euler', 'Ângulos de Euler'],
+      ['eixo', t('Eixo + ângulo', 'Axis + angle')],
+      ['euler', t('Ângulos de Euler', 'Euler angles')],
     ] as const,
     'eixo',
     (m) => {
@@ -158,7 +159,7 @@ export function demoQuaternio(raiz: HTMLElement): void {
     recalcular();
   };
   slider(grupoEixo, {
-    rotulo: 'Eixo: azimute',
+    rotulo: t('Eixo: azimute', 'Axis: azimuth'),
     min: -180,
     max: 180,
     passo: 1,
@@ -167,7 +168,7 @@ export function demoQuaternio(raiz: HTMLElement): void {
     aoMudar: mudar('az'),
   });
   slider(grupoEixo, {
-    rotulo: 'Eixo: elevação',
+    rotulo: t('Eixo: elevação', 'Axis: elevation'),
     min: -90,
     max: 90,
     passo: 1,
@@ -176,7 +177,7 @@ export function demoQuaternio(raiz: HTMLElement): void {
     aoMudar: mudar('el'),
   });
   const sAng = slider(grupoEixo, {
-    rotulo: 'Ângulo θ',
+    rotulo: t('Ângulo θ', 'Angle θ'),
     min: -360,
     max: 360,
     passo: 1,
@@ -185,7 +186,7 @@ export function demoQuaternio(raiz: HTMLElement): void {
     aoMudar: mudar('ang'),
   });
   const sPhi: Slider = slider(grupoEuler, {
-    rotulo: 'Rolagem φ (x)',
+    rotulo: t('Rolagem φ (x)', 'Roll φ (x)'),
     min: -180,
     max: 180,
     passo: 1,
@@ -194,7 +195,7 @@ export function demoQuaternio(raiz: HTMLElement): void {
     aoMudar: mudar('phi'),
   });
   const sTheta: Slider = slider(grupoEuler, {
-    rotulo: 'Arfagem θ (y)',
+    rotulo: t('Arfagem θ (y)', 'Pitch θ (y)'),
     min: -90,
     max: 90,
     passo: 1,
@@ -203,7 +204,7 @@ export function demoQuaternio(raiz: HTMLElement): void {
     aoMudar: mudar('theta'),
   });
   const sPsi: Slider = slider(grupoEuler, {
-    rotulo: 'Guinada ψ (z)',
+    rotulo: t('Guinada ψ (z)', 'Yaw ψ (z)'),
     min: -180,
     max: 180,
     passo: 1,
@@ -214,30 +215,37 @@ export function demoQuaternio(raiz: HTMLElement): void {
 
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Trocar q por −q', () => {
+  botao(botoes, t('Trocar q por −q', 'Swap q for −q'), () => {
     est.sinal *= -1;
     nota =
       est.sinal < 0
-        ? 'Os quatro números trocaram de sinal, mas o drone não se mexeu: q e −q são a MESMA rotação (girar θ em torno de n = girar 360° − θ em torno de −n).'
+        ? t(
+            'Os quatro números trocaram de sinal, mas o drone não se mexeu: q e −q são a MESMA rotação (girar θ em torno de n = girar 360° − θ em torno de −n).',
+            'All four numbers flipped sign, but the drone did not move: q and −q are the SAME rotation (θ about n = 360° − θ about −n).',
+          )
         : '';
     recalcular();
   });
-  botao(botoes, 'Girar 360°', () => {
+  botao(botoes, t('Girar 360°', 'Rotate 360°'), () => {
     animarAngulo(est.ang, est.ang + 360, () => {
-      nota =
-        'Depois de 360° o drone voltou à mesma pose, mas q virou −q (o ângulo dentro do quatérnio é θ/2). Só com 720° q volta a ser o mesmo.';
+      nota = t(
+        'Depois de 360° o drone voltou à mesma pose, mas q virou −q (o ângulo dentro do quatérnio é θ/2). Só com 720° q volta a ser o mesmo.',
+        'After 360° the drone is back in the same pose, but q became −q (the angle inside the quaternion is θ/2). Only after 720° is q the same again.',
+      );
     });
   });
-  botao(botoes, 'x 90° e depois z 90°', () => compor(true));
-  botao(botoes, 'z 90° e depois x 90°', () => compor(false));
+  botao(botoes, t('x 90° e depois z 90°', 'x 90° then z 90°'), () => compor(true));
+  botao(botoes, t('z 90° e depois x 90°', 'z 90° then x 90°'), () => compor(false));
   botaoQuebrar(botoes, 'Gimbal lock (Euler)', () => {
     seletorModo().value = 'euler';
     seletorModo().dispatchEvent(new Event('change'));
     sTheta.valor = 90;
     sPhi.valor = 40;
     sPsi.valor = 0;
-    nota =
-      'Arfagem em 90°: agora mexa na rolagem φ e depois na guinada ψ. As duas fazem o drone girar em torno do MESMO eixo (o eixo vertical do mundo): perdemos um grau de liberdade. E os valores de Euler lidos de volta não batem com os sliders, porque φ e ψ deixaram de ser únicos.';
+    nota = t(
+      'Arfagem em 90°: agora mexa na rolagem φ e depois na guinada ψ. As duas fazem o drone girar em torno do MESMO eixo (o eixo vertical do mundo): perdemos um grau de liberdade. E os valores de Euler lidos de volta não batem com os sliders, porque φ e ψ deixaram de ser únicos.',
+      'Pitch at 90°: now move roll φ and then yaw ψ. Both spin the drone about the SAME axis (the world vertical): we lost a degree of freedom. And the Euler angles read back no longer match the sliders, because φ and ψ are no longer unique.',
+    );
     mostrar();
   });
   const seletorModo = () => controles.querySelector('select')!;
@@ -250,8 +258,14 @@ export function demoQuaternio(raiz: HTMLElement): void {
     // Com eixos do corpo, "primeiro a, depois b" é q = a ⊗ b.
     q = xPrimeiro ? mul(qx, qz) : mul(qz, qx);
     nota = xPrimeiro
-      ? 'q = qx ⊗ qz: primeiro rola 90° em x, depois gira 90° no z do PRÓPRIO corpo (que agora aponta para o lado). Compare com o outro botão: a ordem muda o resultado, a multiplicação de quatérnios não é comutativa.'
-      : 'q = qz ⊗ qx: primeiro gira 90° em z (vira para o norte), depois rola 90° no x do corpo. Resultado diferente do outro botão.';
+      ? t(
+          'q = qx ⊗ qz: primeiro rola 90° em x, depois gira 90° no z do PRÓPRIO corpo (que agora aponta para o lado). Compare com o outro botão: a ordem muda o resultado, a multiplicação de quatérnios não é comutativa.',
+          "q = qx ⊗ qz: first roll 90° about x, then turn 90° about the body's OWN z (which now points sideways). Compare with the other button: order changes the result, quaternion multiplication is not commutative.",
+        )
+      : t(
+          'q = qz ⊗ qx: primeiro gira 90° em z (vira para o norte), depois rola 90° no x do corpo. Resultado diferente do outro botão.',
+          'q = qz ⊗ qx: first turn 90° about z (now facing north), then roll 90° about the body x. A different result from the other button.',
+        );
     mostrar();
   }
 

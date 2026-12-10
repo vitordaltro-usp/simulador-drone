@@ -11,6 +11,7 @@ import {
   montarInterativo,
   slider,
   type Slider,
+  t,
 } from './util';
 
 /**
@@ -54,7 +55,7 @@ export function demoMixer(raiz: HTMLElement): void {
     ctx.fillStyle = CORES.texto;
     ctx.font = '12px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('frente (+x)', cx, cy - 46 - 0.32 * escala * 0);
+    ctx.fillText(t('frente (+x)', 'front (+x)'), cx, cy - 46 - 0.32 * escala * 0);
 
     const raio = Math.min(tela.largura, tela.altura) * 0.13;
     motores.forEach((m, i) => {
@@ -86,22 +87,35 @@ export function demoMixer(raiz: HTMLElement): void {
       ctx.fillText(`${fmt(f * 1000, 1)} mN`, x, y + 14);
       if (frac > 0.999 || frac < 0.001) {
         ctx.fillStyle = CORES.vermelho;
-        ctx.fillText(frac > 0.5 ? 'no máximo' : 'desligado', x, y + 30);
+        ctx.fillText(frac > 0.5 ? t('no máximo', 'at maximum') : t('desligado', 'off'), x, y + 30);
       }
     });
 
     const T = r.f.reduce((a, b) => a + b, 0);
     const efeito: string[] = [];
-    if (est.tx > 0.05) efeito.push('rola para a direita (lado direito desce)');
-    if (est.tx < -0.05) efeito.push('rola para a esquerda');
-    if (est.ty > 0.05) efeito.push('arfa: abaixa o nariz (vai para a frente)');
-    if (est.ty < -0.05) efeito.push('arfa: levanta o nariz (vai para trás)');
-    if (est.tz > 0.01) efeito.push('guina para a esquerda (anti-horário visto de cima)');
-    if (est.tz < -0.01) efeito.push('guina para a direita');
+    if (est.tx > 0.05)
+      efeito.push(
+        t('rola para a direita (lado direito desce)', 'rolls right (right side goes down)'),
+      );
+    if (est.tx < -0.05) efeito.push(t('rola para a esquerda', 'rolls left'));
+    if (est.ty > 0.05)
+      efeito.push(
+        t('arfa: abaixa o nariz (vai para a frente)', 'pitches nose down (moves forward)'),
+      );
+    if (est.ty < -0.05)
+      efeito.push(t('arfa: levanta o nariz (vai para trás)', 'pitches nose up (moves backward)'));
+    if (est.tz > 0.01)
+      efeito.push(
+        t(
+          'guina para a esquerda (anti-horário visto de cima)',
+          'yaws left (counterclockwise seen from above)',
+        ),
+      );
+    if (est.tz < -0.01) efeito.push(t('guina para a direita', 'yaws right'));
     saida.innerHTML = `
-      <div>Empuxo total entregue: ${fmt(T * 1000, 1)} mN (pedido ${fmt(est.T * 1000, 1)}; peso ${fmt(peso * 1000, 1)} mN)</div>
-      <div>Efeito: ${efeito.length ? efeito.join('; ') : 'só sobe/desce (sem torque)'}</div>
-      <div>Guinada atendida: ${fmt(r.fracaoGuinada * 100, 0)} %${r.saturado ? ' · <b class="aviso">mixer saturado: algo do pedido ficou de fora</b>' : ''}</div>`;
+      <div>${t('Empuxo total entregue:', 'Total thrust delivered:')} ${fmt(T * 1000, 1)} ${t('mN (pedido', 'mN (asked')} ${fmt(est.T * 1000, 1)}${t('; peso', ', weight')} ${fmt(peso * 1000, 1)} mN)</div>
+      <div>${t('Efeito:', 'Effect:')} ${efeito.length ? efeito.join('; ') : t('só sobe/desce (sem torque)', 'only up/down (no torque)')}</div>
+      <div>${t('Guinada atendida:', 'Yaw delivered:')} ${fmt(r.fracaoGuinada * 100, 0)} %${r.saturado ? t(' · <b class="aviso">mixer saturado: algo do pedido ficou de fora</b>', ' · <b class="aviso">mixer saturated: part of the request was dropped</b>') : ''}</div>`;
   }
 
   const lim = {
@@ -114,7 +128,7 @@ export function demoMixer(raiz: HTMLElement): void {
   };
   const sl: Record<string, Slider> = {};
   sl.T = slider(controles, {
-    rotulo: 'Empuxo total T',
+    rotulo: t('Empuxo total T', 'Total thrust T'),
     min: 0,
     max: 4 * fMax,
     passo: 0.001,
@@ -123,7 +137,7 @@ export function demoMixer(raiz: HTMLElement): void {
     aoMudar: mudar('T'),
   });
   sl.tx = slider(controles, {
-    rotulo: 'Torque τx (rolagem)',
+    rotulo: t('Torque τx (rolagem)', 'Torque τx (roll)'),
     min: -lim.tx,
     max: lim.tx,
     passo: lim.tx / 100,
@@ -132,7 +146,7 @@ export function demoMixer(raiz: HTMLElement): void {
     aoMudar: mudar('tx'),
   });
   sl.ty = slider(controles, {
-    rotulo: 'Torque τy (arfagem)',
+    rotulo: t('Torque τy (arfagem)', 'Torque τy (pitch)'),
     min: -lim.tx,
     max: lim.tx,
     passo: lim.tx / 100,
@@ -141,7 +155,7 @@ export function demoMixer(raiz: HTMLElement): void {
     aoMudar: mudar('ty'),
   });
   sl.tz = slider(controles, {
-    rotulo: 'Torque τz (guinada)',
+    rotulo: t('Torque τz (guinada)', 'Torque τz (yaw)'),
     min: -lim.tz,
     max: lim.tz,
     passo: lim.tz / 100,
@@ -154,11 +168,11 @@ export function demoMixer(raiz: HTMLElement): void {
   const definir = (v: Partial<typeof est>) => {
     for (const k of ['T', 'tx', 'ty', 'tz'] as const) sl[k]!.valor = v[k] ?? (k === 'T' ? peso : 0);
   };
-  botao(botoes, 'Pairar', () => definir({}));
-  botao(botoes, 'Rolar à direita', () => definir({ tx: lim.tx * 0.2 }));
-  botao(botoes, 'Nariz para baixo', () => definir({ ty: lim.tx * 0.2 }));
-  botao(botoes, 'Guinar à esquerda', () => definir({ tz: lim.tz * 0.4 }));
-  botaoQuebrar(botoes, 'Pedir demais', () =>
+  botao(botoes, t('Pairar', 'Hover'), () => definir({}));
+  botao(botoes, t('Rolar à direita', 'Roll right'), () => definir({ tx: lim.tx * 0.2 }));
+  botao(botoes, t('Nariz para baixo', 'Nose down'), () => definir({ ty: lim.tx * 0.2 }));
+  botao(botoes, t('Guinar à esquerda', 'Yaw left'), () => definir({ tz: lim.tz * 0.4 }));
+  botaoQuebrar(botoes, t('Pedir demais', 'Ask too much'), () =>
     definir({ T: 3.6 * fMax, tx: lim.tx * 0.5, tz: lim.tz * 0.8 }),
   );
   tela.aoRedimensionar = desenhar;

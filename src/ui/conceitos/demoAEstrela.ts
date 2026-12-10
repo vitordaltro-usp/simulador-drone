@@ -14,6 +14,7 @@ import {
   montarInterativo,
   seletor,
   slider,
+  t,
 } from './util';
 
 type Algoritmo = 'octil' | 'zero' | 'gulosa';
@@ -177,16 +178,16 @@ export function demoAEstrela(raiz: HTMLElement): void {
     marca(chegada, CORES.vermelho);
 
     const nomes: Record<Algoritmo, string> = {
-      octil: 'A* (heurística octil)',
-      zero: 'Dijkstra (A* com h = 0)',
-      gulosa: 'Busca gulosa (só h)',
+      octil: t('A* (heurística octil)', 'A* (octile heuristic)'),
+      zero: t('Dijkstra (A* com h = 0)', 'Dijkstra (A* with h = 0)'),
+      gulosa: t('Busca gulosa (só h)', 'Greedy search (h only)'),
     };
     const terminou = mostrados >= ordem.length;
     saida.innerHTML = `
       <div><b>${nomes[est.alg]}</b></div>
-      <div>Células expandidas: <b>${mostrados}</b>${terminou ? '' : ' …'}</div>
-      <div>Custo do caminho: <b>${terminou ? (motivo === 'ok' ? fmt(custo * RES, 2) + ' m' : 'sem caminho') : '…'}</b></div>
-      <div class="nota">Clique e arraste para desenhar/apagar paredes. Arraste os círculos para mover largada e chegada. Cada célula tem ${RES * 100} cm.</div>`;
+      <div>${t('Células expandidas:', 'Expanded cells:')} <b>${mostrados}</b>${terminou ? '' : ' …'}</div>
+      <div>${t('Custo do caminho:', 'Path cost:')} <b>${terminou ? (motivo === 'ok' ? fmt(custo * RES, 2) + ' m' : t('sem caminho', 'no path')) : '…'}</b></div>
+      <div class="nota">${t('Clique e arraste para desenhar/apagar paredes. Arraste os círculos para mover largada e chegada. Cada célula tem', 'Click and drag to draw/erase walls. Drag the circles to move start and goal. Each cell is')} ${RES * 100} cm.</div>`;
   }
 
   // ----------------------------------------------------------- interação
@@ -226,11 +227,11 @@ export function demoAEstrela(raiz: HTMLElement): void {
 
   const selAlg = seletor(
     controles,
-    'Algoritmo',
+    t('Algoritmo', 'Algorithm'),
     [
-      ['octil', 'A* (octil)'],
-      ['zero', 'Dijkstra (h = 0)'],
-      ['gulosa', 'Busca gulosa (só h)'],
+      ['octil', t('A* (octil)', 'A* (octile)')],
+      ['zero', t('Dijkstra (h = 0)', 'Dijkstra (h = 0)')],
+      ['gulosa', t('Busca gulosa (só h)', 'Greedy search (h only)')],
     ] as const,
     est.alg,
     (v) => {
@@ -239,7 +240,7 @@ export function demoAEstrela(raiz: HTMLElement): void {
     },
   );
   const sMargem = slider(controles, {
-    rotulo: 'Margem (inflação)',
+    rotulo: t('Margem (inflação)', 'Margin (inflation)'),
     min: 0,
     max: 0.75,
     passo: 0.05,
@@ -251,31 +252,31 @@ export function demoAEstrela(raiz: HTMLElement): void {
     },
   });
   slider(controles, {
-    rotulo: 'Velocidade da animação',
+    rotulo: t('Velocidade da animação', 'Animation speed'),
     min: 1,
     max: 40,
     passo: 1,
     valor: est.velocidade,
-    formato: (v) => `${v.toFixed(0)} células/quadro`,
+    formato: (v) => `${v.toFixed(0)} ${t('células/quadro', 'cells/frame')}`,
     aoMudar: (v) => (est.velocidade = v),
   });
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, '▶ Rodar de novo', () => planejar(true));
-  botao(botoes, 'Passo a passo', () => {
+  botao(botoes, t('▶ Rodar de novo', '▶ Run again'), () => planejar(true));
+  botao(botoes, t('Passo a passo', 'Step by step'), () => {
     if (mostrados >= ordem.length) mostrados = 0;
     passoAPasso = true;
     mostrados++;
   });
-  botao(botoes, 'Labirinto padrão', () => {
+  botao(botoes, t('Labirinto padrão', 'Default maze'), () => {
     paredePadrao();
     planejar();
   });
-  botao(botoes, 'Limpar paredes', () => {
+  botao(botoes, t('Limpar paredes', 'Clear walls'), () => {
     mundo.limpar();
     planejar();
   });
-  botaoQuebrar(botoes, 'Busca gulosa no beco', () => {
+  botaoQuebrar(botoes, t('Busca gulosa no beco', 'Greedy search in the dead end'), () => {
     paredePadrao();
     largada = ind3(3, 10, 0);
     chegada = ind3(32, 10, 0);
@@ -283,7 +284,7 @@ export function demoAEstrela(raiz: HTMLElement): void {
     est.alg = 'gulosa';
     planejar();
   });
-  botaoQuebrar(botoes, 'Margem zero', () => {
+  botaoQuebrar(botoes, t('Margem zero', 'Zero margin'), () => {
     sMargem.valor = 0;
     planejar();
   });

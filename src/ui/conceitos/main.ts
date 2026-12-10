@@ -1,6 +1,7 @@
 import 'katex/dist/katex.min.css';
 import renderMathInElement from 'katex/contrib/auto-render';
 import './conceitos.css';
+import { EN, t } from './util';
 import { demoAEstrela } from './demoAEstrela';
 import { demoLidar } from './demoLidar';
 import { demoLogOdds } from './demoLogOdds';
@@ -28,7 +29,7 @@ if (principal) {
       { left: '$$', right: '$$', display: true },
       { left: '\\(', right: '\\)', display: false },
     ],
-    macros: { '\\sen': '\\operatorname{sen}' },
+    macros: { '\\sen': EN ? '\\sin' : '\\operatorname{sen}' },
     throwOnError: false,
   });
 }
@@ -61,7 +62,7 @@ const montar = new IntersectionObserver(
       try {
         DEMOS[nome]?.(raiz);
       } catch (erro) {
-        raiz.textContent = `Não foi possível abrir este interativo: ${String(erro)}`;
+        raiz.textContent = `${t('Não foi possível abrir este interativo', 'Could not open this interactive')}: ${String(erro)}`;
       }
     }
   },
@@ -85,3 +86,10 @@ const observadorSecoes = new IntersectionObserver(
   { rootMargin: '-30% 0px -60% 0px' },
 );
 for (const s of secoes) observadorSecoes.observe(s);
+
+// Troca de idioma: leva junto a seção em que o leitor está (#âncora).
+for (const a of document.querySelectorAll<HTMLAnchorElement>('a.trocar-idioma')) {
+  a.addEventListener('click', () => {
+    a.hash = location.hash;
+  });
+}

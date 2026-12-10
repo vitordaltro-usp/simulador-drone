@@ -12,6 +12,7 @@ import {
   fmt,
   montarInterativo,
   slider,
+  t,
 } from './util';
 
 /**
@@ -143,9 +144,9 @@ export function demoRaycast(raiz: HTMLElement): void {
     }
     const faltou = Number.isFinite(tBateu) && !(tIngenuo <= tBateu + est.passo);
     saida.innerHTML = `
-      <div>Face em face: <b>${visitadas.length}</b> células visitadas, ${Number.isFinite(tBateu) ? `bateu a <b>${fmt(tBateu, 2)} m</b>` : 'caminho livre'}</div>
-      ${est.ingenuo ? `<div>Passo fixo de ${fmt(est.passo, 2)} m: ${Number.isFinite(tIngenuo) ? `bateu a ${fmt(tIngenuo, 2)} m` : 'não bateu em nada'}${faltou ? ' <b class="aviso">(atravessou a parede!)</b>' : ''}</div>` : ''}
-      <div class="nota">Arraste o ponto verde (origem) e o azul (fim do raio). Os números mostram a ordem em que as células são visitadas.</div>`;
+      <div>${t('Face em face', 'Face to face')}: <b>${visitadas.length}</b> ${t('células visitadas', 'cells visited')}, ${Number.isFinite(tBateu) ? `${t('bateu a', 'hit at')} <b>${fmt(tBateu, 2)} m</b>` : t('caminho livre', 'clear path')}</div>
+      ${est.ingenuo ? `<div>${t('Passo fixo de', 'Fixed step of')} ${fmt(est.passo, 2)} m: ${Number.isFinite(tIngenuo) ? `${t('bateu a', 'hit at')} ${fmt(tIngenuo, 2)} m` : t('não bateu em nada', 'hit nothing')}${faltou ? ` <b class="aviso">${t('(atravessou a parede!)', '(went through the wall!)')}</b>` : ''}</div>` : ''}
+      <div class="nota">${t('Arraste o ponto verde (origem) e o azul (fim do raio). Os números mostram a ordem em que as células são visitadas.', 'Drag the green point (origin) and the blue one (end of the ray). The numbers show the order in which cells are visited.')}</div>`;
   }
 
   let arrastando: 'origem' | 'alvo' | null = null;
@@ -172,9 +173,14 @@ export function demoRaycast(raiz: HTMLElement): void {
   canvas.addEventListener('pointermove', mover);
   canvas.addEventListener('pointerup', () => (arrastando = null));
 
-  caixaMarcar(controles, 'Comparar com passo fixo', est.ingenuo, (v) => (est.ingenuo = v));
+  caixaMarcar(
+    controles,
+    t('Comparar com passo fixo', 'Compare with fixed step'),
+    est.ingenuo,
+    (v) => (est.ingenuo = v),
+  );
   const sPasso = slider(controles, {
-    rotulo: 'Passo fixo',
+    rotulo: t('Passo fixo', 'Fixed step'),
     min: 0.05,
     max: 1,
     passo: 0.05,
@@ -184,11 +190,11 @@ export function demoRaycast(raiz: HTMLElement): void {
   });
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Posição inicial', () => {
+  botao(botoes, t('Posição inicial', 'Initial position'), () => {
     origem = vec3(2.3, 2.1, 0.25);
     alvo = vec3(9.6, 5.9, 0.25);
   });
-  botaoQuebrar(botoes, 'Raspar na quina', () => {
+  botaoQuebrar(botoes, t('Raspar na quina', 'Graze the corner'), () => {
     // Raspa a quina do bloco (12, 9): o raio passa só ~7 cm dentro dele.
     origem = vec3(4.2, 2.25, 0.25);
     alvo = vec3(8.9, 6.95, 0.25);

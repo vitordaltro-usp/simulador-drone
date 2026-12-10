@@ -13,6 +13,8 @@ import {
   fmt,
   montarInterativo,
   slider,
+  t,
+  EN,
 } from './util';
 
 /**
@@ -145,22 +147,30 @@ export function demoLidar(raiz: HTMLElement): void {
     ctx.fillStyle = CORES.texto;
     ctx.font = '12px system-ui, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText('mundo verdadeiro (o drone não vê isto)', P(vec3(0.1, NY * RES, 0), 0)[0], 12);
-    ctx.fillText('mapa de ocupação (o que o drone sabe)', P(vec3(0.1, NY * RES, 0), 1)[0], 12);
+    ctx.fillText(
+      t('mundo verdadeiro (o drone não vê isto)', 'true world (the drone does not see this)'),
+      P(vec3(0.1, NY * RES, 0), 0)[0],
+      12,
+    );
+    ctx.fillText(
+      t('mapa de ocupação (o que o drone sabe)', 'occupancy map (what the drone knows)'),
+      P(vec3(0.1, NY * RES, 0), 1)[0],
+      12,
+    );
 
     let info = '';
     if (celulaMouse !== null) {
       const L = mapa.L[celulaMouse]!;
-      info = `<div>Célula sob o mouse: L = ${fmt(L, 2)}, p(ocupada) = ${fmt(mapa.probabilidade(celulaMouse), 2)} → <b>${mapa.estado(celulaMouse)}</b></div>`;
+      info = `<div>${t('Célula sob o mouse', 'Cell under the mouse')}: L = ${fmt(L, 2)}, p(${t('ocupada', 'occupied')}) = ${fmt(mapa.probabilidade(celulaMouse), 2)} → <b>${EN ? { ocupada: 'occupied', livre: 'free', desconhecida: 'unknown' }[mapa.estado(celulaMouse)] : mapa.estado(celulaMouse)}</b></div>`;
     }
     const conhecidas = [...Array(NX * NY).keys()].filter(
       (k) => mapa.estado(mundo.indice(k % NX, Math.floor(k / NX), 1)) !== 'desconhecida',
     ).length;
     saida.innerHTML = `
-      <div>Varreduras: ${mapa.varreduras} · feixes por varredura: ${lidar.feixes}</div>
-      <div>Células conhecidas nesta camada: ${conhecidas} de ${NX * NY}</div>
+      <div>${t('Varreduras:', 'Scans:')} ${mapa.varreduras} ${t('· feixes por varredura:', '· beams per scan:')} ${lidar.feixes}</div>
+      <div>${t('Células conhecidas nesta camada:', 'Known cells in this layer:')} ${conhecidas} ${t('de', 'of')} ${NX * NY}</div>
       ${info}
-      <div class="nota">Clique em qualquer painel para mandar o drone para lá. Passe o mouse no mapa para ver o log-odds de uma célula.</div>`;
+      <div class="nota">${t('Clique em qualquer painel para mandar o drone para lá. Passe o mouse no mapa para ver o log-odds de uma célula.', 'Click on either panel to send the drone there. Hover over the map to see the log-odds of a cell.')}</div>`;
   }
 
   const paraMundo = (ev: PointerEvent): { p: Vec3; painel: 0 | 1 } => {
@@ -183,7 +193,7 @@ export function demoLidar(raiz: HTMLElement): void {
 
   const s = {
     feixes: slider(controles, {
-      rotulo: 'Feixes por volta',
+      rotulo: t('Feixes por volta', 'Beams per revolution'),
       min: 4,
       max: 360,
       passo: 2,
@@ -192,7 +202,7 @@ export function demoLidar(raiz: HTMLElement): void {
       aoMudar: (v) => ((est.feixes = v), configurar()),
     }),
     ruido: slider(controles, {
-      rotulo: 'Ruído da distância (σ)',
+      rotulo: t('Ruído da distância (σ)', 'Range noise (σ)'),
       min: 0,
       max: 0.3,
       passo: 0.01,
@@ -201,7 +211,7 @@ export function demoLidar(raiz: HTMLElement): void {
       aoMudar: (v) => ((est.ruido = v), configurar()),
     }),
     alcance: slider(controles, {
-      rotulo: 'Alcance',
+      rotulo: t('Alcance', 'Range'),
       min: 1,
       max: 12,
       passo: 0.5,
@@ -212,19 +222,19 @@ export function demoLidar(raiz: HTMLElement): void {
   };
   const botoes = el('div', 'botoes');
   controles.append(botoes);
-  botao(botoes, 'Apagar mapa', () => {
+  botao(botoes, t('Apagar mapa', 'Clear map'), () => {
     mapa = new MapaOcupacao(mundo);
   });
-  botao(botoes, 'Padrão do projeto', () => {
+  botao(botoes, t('Padrão do projeto', 'Project default'), () => {
     s.feixes.valor = 90;
     s.ruido.valor = 0.02;
     s.alcance.valor = 6;
   });
-  botaoQuebrar(botoes, 'Poucos feixes', () => {
+  botaoQuebrar(botoes, t('Poucos feixes', 'Too few beams'), () => {
     mapa = new MapaOcupacao(mundo);
     s.feixes.valor = 10;
   });
-  botaoQuebrar(botoes, 'Sensor ruim', () => {
+  botaoQuebrar(botoes, t('Sensor ruim', 'Bad sensor'), () => {
     mapa = new MapaOcupacao(mundo);
     s.ruido.valor = 0.25;
   });
