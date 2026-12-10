@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Conceitos do zero · Simulador de Drone</title>
+    <title>Por dentro do simulador · Simulador de Drone</title>
     <meta
       name="description"
-      content="Os conceitos por trás do simulador de drone autônomo, explicados do zero e com interativos."
+      content="Os conceitos por trás do simulador de drone autônomo, explicados a partir do básico e com interativos."
     />
   </head>
   <body class="conceitos">
     <div class="pagina">
       <nav id="indice" aria-label="Índice">
-        <a class="titulo" href="#topo">Conceitos do zero</a>
+        <a class="titulo" href="#topo">Por dentro do simulador</a>
         <ol>
           <li><a href="#voo">O voo que vamos seguir</a></li>
           <li><a href="#mapa">Mapa de pré-requisitos</a></li>
@@ -37,13 +37,30 @@
             <a href="#controle">3. Controle</a>
             <ol>
               <li><a href="#realimentacao">Realimentação</a></li>
-              <li><a href="#pid">PID do zero</a></li>
+              <li><a href="#pid">PID</a></li>
               <li><a href="#cascata">Controle em cascata</a></li>
               <li><a href="#controle-3d">Em 3D</a></li>
             </ol>
           </li>
           <li>
-            <a href="#planejamento">4. Planejamento</a>
+            <a href="#mundo">4. Mundo</a>
+            <ol>
+              <li><a href="#voxels">O mundo em cubos</a></li>
+              <li><a href="#raycasting">Raycasting</a></li>
+              <li><a href="#colisao">Colisão e obstáculos móveis</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#percepcao">5. Percepção</a>
+            <ol>
+              <li><a href="#lidar">LIDAR</a></li>
+              <li><a href="#log-odds">Mapa de ocupação</a></li>
+              <li><a href="#rastreador">Filtro α-β</a></li>
+              <li><a href="#bussola">Bússola</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#planejamento">6. Planejamento</a>
             <ol>
               <li><a href="#problema">O problema</a></li>
               <li><a href="#busca">Busca em grafos e A*</a></li>
@@ -51,10 +68,22 @@
               <li><a href="#trajetoria">Minimum snap</a></li>
             </ol>
           </li>
-          <li><span class="embreve">5. Percepção (em breve)</span></li>
-          <li><span class="embreve">6. Mundo (em breve)</span></li>
-          <li><span class="embreve">7. Simulação (em breve)</span></li>
-          <li><span class="embreve">8. Render e UI (em breve)</span></li>
+          <li>
+            <a href="#simulacao">7. Simulação</a>
+            <ol>
+              <li><a href="#laco">O laço</a></li>
+              <li><a href="#passo-fixo">Passo fixo</a></li>
+              <li><a href="#determinismo">Determinismo</a></li>
+            </ol>
+          </li>
+          <li>
+            <a href="#render">8. Render e interface</a>
+            <ol>
+              <li><a href="#threejs">Three.js</a></li>
+              <li><a href="#y-para-cima">ENU → y para cima</a></li>
+              <li><a href="#ferramentas">Ferramentas</a></li>
+            </ol>
+          </li>
           <li><a href="#glossario">Glossário</a></li>
           <li><a href="#referencias">Referências</a></li>
           <li><a href="./index.html">← Voltar às fases</a></li>
@@ -62,10 +91,10 @@
       </nav>
 
       <main id="topo">
-        <h1>Conceitos do zero</h1>
+        <h1>Por dentro do simulador</h1>
         <p class="subtitulo">
-          Tudo o que faz o drone deste simulador voar sozinho, explicado a partir do básico, com
-          interativos que rodam o mesmo código do simulador.
+          Como um drone autônomo fica no ar, enxerga o que tem em volta e decide para onde ir. Cada
+          ideia começa pelo básico e vem com interativos que rodam o mesmo código do simulador.
         </p>
 
         <div class="caixa">
@@ -81,16 +110,14 @@
             muito.
           </p>
           <p style="margin-bottom: 0">
-            Esta é a primeira leva: <b>matemática, física, controle e planejamento</b>. Percepção,
-            mundo, simulação e render vêm na segunda. Os detalhes de cada fase continuam nos
-            documentos em
+            Os detalhes de cada fase continuam nos documentos em
             <a href="https://github.com/vitordaltro-usp/simulador-drone/tree/main/docs"
               ><code>docs/</code></a
             >
             e nas decisões (<a
               href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/decisoes.md"
               >ADRs</a
-            >); esta página explica e aponta para eles.
+            >); esta página explica as ideias e aponta para eles.
           </p>
         </div>
 
@@ -147,16 +174,16 @@
                   opacity: 0.55;
                 }
               </style>
-              <g class="fut">
+              <a href="#lidar">
                 <rect class="b" x="10" y="30" width="120" height="70" />
                 <text class="t" x="70" y="58">Percepção</text>
                 <text class="s" x="70" y="78">LIDAR vê paredes</text>
-              </g>
-              <g class="fut">
+              </a>
+              <a href="#voxels">
                 <rect class="b" x="150" y="30" width="120" height="70" />
                 <text class="t" x="210" y="58">Mundo</text>
                 <text class="s" x="210" y="78">vira mapa de voxels</text>
-              </g>
+              </a>
               <a href="#busca">
                 <rect class="b" x="290" y="30" width="120" height="70" />
                 <text class="t" x="350" y="58">Planejamento</text>
@@ -177,11 +204,11 @@
                 <text class="t" x="770" y="58">Física</text>
                 <text class="s" x="770" y="78">motores, Newton, RK4</text>
               </a>
-              <g class="fut">
+              <a href="#threejs">
                 <rect class="b" x="850" y="30" width="140" height="70" />
                 <text class="t" x="920" y="58">Render e UI</text>
                 <text class="s" x="920" y="78">Three.js desenha</text>
-              </g>
+              </a>
               <path class="l" d="M130,65 H148" />
               <path class="l" d="M270,65 H288" />
               <path class="l" d="M410,65 H428" />
@@ -193,7 +220,6 @@
                 o drone se moveu: o LIDAR vê de um lugar novo e tudo se repete (o simulador roda a
                 física 500 vezes por segundo)
               </text>
-              <text class="s" x="500" y="196">Caixas apagadas: seções da segunda leva.</text>
             </svg>
           </div>
           <p>
@@ -206,9 +232,11 @@
             esses motores; e o <b>render</b> desenha tudo na tela.
           </p>
           <p>
-            Vamos fazer o caminho ao contrário do voo: primeiro a matemática que todo mundo usa,
-            depois a física (o que o drone é), o controle (como ele se mantém no ar) e o
-            planejamento (para onde ele vai).
+            A página não segue a ordem do voo, e sim a ordem em que as ideias dependem umas das
+            outras: primeiro a matemática que todo o resto usa; depois a física e o controle (como o
+            drone fica no ar); o mundo e a percepção (o que existe e o que o drone enxerga); o
+            planejamento (para onde ir); e por fim a simulação e o render, que juntam tudo e mostram
+            na tela.
           </p>
         </section>
 
@@ -218,7 +246,7 @@
             Quem depende de quem. Se um assunto parecer difícil, olhe para as setas que chegam nele.
           </p>
           <div class="diagrama">
-            <svg viewBox="0 0 900 300" width="900" role="img" aria-label="Mapa de pré-requisitos">
+            <svg viewBox="0 0 930 370" width="930" role="img" aria-label="Mapa de pré-requisitos">
               <style>
                 .n rect {
                   fill: #151b23;
@@ -241,6 +269,15 @@
                   fill: none;
                   marker-end: url(#seta2);
                 }
+                .col {
+                  fill: #5b6470;
+                  font:
+                    11px system-ui,
+                    sans-serif;
+                  text-anchor: middle;
+                  text-transform: uppercase;
+                  letter-spacing: 0.06em;
+                }
               </style>
               <defs>
                 <marker
@@ -255,77 +292,116 @@
                   <path d="M0,0 L10,5 L0,10 z" fill="#3a4450" />
                 </marker>
               </defs>
+              <text class="col" x="95" y="10">matemática</text>
+              <text class="col" x="280" y="10">física</text>
+              <text class="col" x="465" y="10">controle</text>
+              <text class="col" x="650" y="10">mundo e percepção</text>
+              <text class="col" x="835" y="10">planejamento</text>
+              <path class="a" d="M95,54 L95,95" />
+              <path class="a" d="M95,129 L95,170" />
+              <path class="a" d="M170,37 L205,37" />
+              <path class="a" d="M280,54 L280,95" />
+              <path class="a" d="M170,187 L205,187" />
+              <path class="a" d="M280,204 L280,245" />
+              <path class="a" d="M280,279 L280,320" />
+              <path class="a" d="M355,127 L390,134" />
+              <path class="a" d="M355,172 L390,164" />
+              <path class="a" d="M465,91 L465,132" />
+              <path class="a" d="M465,166 L465,207" />
+              <path class="a" d="M170,194 L390,216" />
+              <path class="a" d="M650,54 L650,95" />
+              <path class="a" d="M650,129 L650,170" />
+              <path class="a" d="M650,204 L650,245" />
+              <path class="a" d="M671,245 L814,129" />
+              <path class="a" d="M692,54 L793,95" />
+              <path class="a" d="M835,95 L835,54" />
+              <path class="a" d="M835,129 L835,207" />
+              <path class="a" d="M95,204 L95,320" />
               <a class="n" href="#referenciais">
-                <rect x="20" y="20" width="150" height="36" rx="8" />
-                <text x="95" y="43">Vetores, ENU/FLU</text>
+                <rect x="20" y="20" width="150" height="34" rx="8" />
+                <text x="95" y="42">Vetores, ENU/FLU</text>
               </a>
               <a class="n" href="#rotacoes">
-                <rect x="20" y="100" width="150" height="36" rx="8" />
-                <text x="95" y="123">Rotações, Euler</text>
+                <rect x="20" y="95" width="150" height="34" rx="8" />
+                <text x="95" y="117">Rotações, Euler</text>
               </a>
               <a class="n" href="#quaternios">
-                <rect x="20" y="180" width="150" height="36" rx="8" />
-                <text x="95" y="203">Quatérnios</text>
+                <rect x="20" y="170" width="150" height="34" rx="8" />
+                <text x="95" y="192">Quatérnios</text>
+              </a>
+              <a class="n" href="#threejs">
+                <rect x="20" y="320" width="150" height="34" rx="8" />
+                <text x="95" y="342">Three.js, y para cima</text>
               </a>
               <a class="n" href="#como-voa">
-                <rect x="250" y="20" width="160" height="36" rx="8" />
-                <text x="330" y="43">Empuxo e torque</text>
+                <rect x="205" y="20" width="150" height="34" rx="8" />
+                <text x="280" y="42">Empuxo e torque</text>
               </a>
               <a class="n" href="#mixer">
-                <rect x="250" y="100" width="160" height="36" rx="8" />
-                <text x="330" y="123">Mixer Quad X</text>
+                <rect x="205" y="95" width="150" height="34" rx="8" />
+                <text x="280" y="117">Mixer Quad X</text>
               </a>
               <a class="n" href="#newton-euler">
-                <rect x="250" y="180" width="160" height="36" rx="8" />
-                <text x="330" y="203">Newton–Euler</text>
+                <rect x="205" y="170" width="150" height="34" rx="8" />
+                <text x="280" y="192">Newton–Euler</text>
               </a>
               <a class="n" href="#integracao">
-                <rect x="250" y="250" width="160" height="36" rx="8" />
-                <text x="330" y="273">Euler e RK4</text>
+                <rect x="205" y="245" width="150" height="34" rx="8" />
+                <text x="280" y="267">Euler e RK4</text>
+              </a>
+              <a class="n" href="#passo-fixo">
+                <rect x="205" y="320" width="150" height="34" rx="8" />
+                <text x="280" y="342">Passo fixo, seed</text>
               </a>
               <a class="n" href="#pid">
-                <rect x="490" y="60" width="150" height="36" rx="8" />
-                <text x="565" y="83">PID</text>
+                <rect x="390" y="57" width="150" height="34" rx="8" />
+                <text x="465" y="79">PID</text>
               </a>
               <a class="n" href="#cascata">
-                <rect x="490" y="140" width="150" height="36" rx="8" />
-                <text x="565" y="163">Cascata</text>
+                <rect x="390" y="132" width="150" height="34" rx="8" />
+                <text x="465" y="154">Cascata</text>
               </a>
               <a class="n" href="#controle-3d">
-                <rect x="490" y="220" width="150" height="36" rx="8" />
-                <text x="565" y="243">Atitude 3D</text>
+                <rect x="390" y="207" width="150" height="34" rx="8" />
+                <text x="465" y="229">Atitude 3D</text>
+              </a>
+              <a class="n" href="#voxels">
+                <rect x="575" y="20" width="150" height="34" rx="8" />
+                <text x="650" y="42">Voxels</text>
+              </a>
+              <a class="n" href="#raycasting">
+                <rect x="575" y="95" width="150" height="34" rx="8" />
+                <text x="650" y="117">Raycasting</text>
+              </a>
+              <a class="n" href="#lidar">
+                <rect x="575" y="170" width="150" height="34" rx="8" />
+                <text x="650" y="192">LIDAR</text>
+              </a>
+              <a class="n" href="#log-odds">
+                <rect x="575" y="245" width="150" height="34" rx="8" />
+                <text x="650" y="267">Mapa de ocupação</text>
+              </a>
+              <a class="n" href="#rastreador">
+                <rect x="575" y="320" width="150" height="34" rx="8" />
+                <text x="650" y="342">Filtro α-β</text>
               </a>
               <a class="n" href="#busca">
-                <rect x="720" y="20" width="160" height="36" rx="8" />
-                <text x="800" y="43">Grafos e A*</text>
+                <rect x="760" y="95" width="150" height="34" rx="8" />
+                <text x="835" y="117">Grafos e A*</text>
               </a>
               <a class="n" href="#rrt">
-                <rect x="720" y="100" width="160" height="36" rx="8" />
-                <text x="800" y="123">RRT e RRT*</text>
+                <rect x="760" y="20" width="150" height="34" rx="8" />
+                <text x="835" y="42">RRT e RRT*</text>
               </a>
               <a class="n" href="#trajetoria">
-                <rect x="720" y="180" width="160" height="36" rx="8" />
-                <text x="800" y="203">Minimum snap</text>
+                <rect x="760" y="207" width="150" height="34" rx="8" />
+                <text x="835" y="229">Minimum snap</text>
               </a>
-              <path class="a" d="M95,56 V98" />
-              <path class="a" d="M95,136 V178" />
-              <path class="a" d="M170,38 H248" />
-              <path class="a" d="M330,56 V98" />
-              <path class="a" d="M170,198 H248" />
-              <path class="a" d="M330,216 V248" />
-              <path class="a" d="M410,198 C450,198 450,165 488,160" />
-              <path class="a" d="M565,96 V138" />
-              <path class="a" d="M565,176 V218" />
-              <path class="a" d="M410,118 C450,118 450,150 488,155" />
-              <path class="a" d="M170,205 C300,240 420,240 488,238" />
-              <path class="a" d="M800,56 V98" />
-              <path class="a" d="M800,56 C860,90 860,150 800,178" />
-              <path class="a" d="M640,158 C680,158 690,198 718,198" />
             </svg>
           </div>
           <p class="legenda-fig">
-            Clique numa caixa para ir à seção. O minimum snap depende do controle porque ele existe
-            para gerar algo que o controle consiga seguir.
+            Clique numa caixa para ir à seção. O RRT aparece depois do A* só para comparar as duas
+            famílias de planejadores.
           </p>
         </section>
 
@@ -477,7 +553,7 @@
         </section>
 
         <section id="quaternios">
-          <h3>Quatérnios, do zero</h3>
+          <h3>Quatérnios</h3>
           <div class="intuicao">
             Um quatérnio unitário guarda uma rotação como <b>um eixo e um ângulo</b>, empacotados em
             quatro números: q = (cos(θ/2), sen(θ/2)·eixo). Para girar um vetor, você "multiplica"
@@ -897,7 +973,7 @@
                   href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/physics/integradores.ts"
                   ><code>src/physics/integradores.ts</code></a
                 >. O passo fixo de 2 ms e o acumulador que separa a física do ritmo da tela estão em
-                <code>src/sim/relogio.ts</code> (assunto da seção de simulação, na segunda leva).
+                <code>src/sim/relogio.ts</code> (ver <a href="#passo-fixo">passo fixo</a>).
               </p>
             </div>
           </details>
@@ -935,7 +1011,7 @@
         </section>
 
         <section id="pid">
-          <h3>PID, do zero</h3>
+          <h3>PID: três reações ao erro</h3>
           <div class="intuicao">
             O PID soma três reações ao erro. <b>P</b>: empurra proporcional ao erro, como uma mola.
             <b>D</b>: freia proporcional à velocidade, como um amortecedor. <b>I</b>: acumula o erro
@@ -1145,9 +1221,346 @@
           </details>
         </section>
 
+        <!-- ================================================================ MUNDO -->
+        <section id="mundo">
+          <h2><span class="secao-num">4</span>Mundo</h2>
+          <p>
+            Até aqui o drone voava no vazio. Para ter paredes, pilares e pessoas andando, o
+            simulador precisa de um jeito de guardar o mundo na memória e de responder rápido duas
+            perguntas: "este ponto está dentro de alguma coisa?" e "se eu sair andando nesta
+            direção, onde eu bato?".
+          </p>
+        </section>
+
+        <section id="voxels">
+          <h3>O mundo em cubos</h3>
+          <div class="intuicao">
+            O mundo é uma caixa grande cortada em cubos iguais, os <b>voxels</b> (o "pixel" do 3D).
+            Cada cubo guarda um único número: 0 se está livre, 1 se está ocupado. Uma parede é uma
+            fileira de cubos ocupados. É grosseiro, mas é rápido, simples e fácil de testar.
+          </div>
+          <p>
+            Os cubos ficam numa lista só, um atrás do outro. A célula (i, j, k), com i para o leste,
+            j para o norte e k para cima, fica na posição
+          </p>
+          <div class="eq">$$n = i + n_x\,\big(j + n_y\,k\big)$$</div>
+          <p>
+            e o ponto (x, y, z) cai na célula \(i = \lfloor (x - x_0)/r \rfloor\), e o mesmo para j
+            e k, onde r é o lado do cubo e x<sub>0</sub> é o canto da grade. As duas contas custam
+            quase nada. Um mapa de 20 × 20 × 5 m com cubos de 0,5 m tem 40 × 40 × 10 = 16 000
+            células, que cabem em 16 kB.
+          </p>
+          <p>
+            O tamanho do cubo é uma troca (ADR-014). Com 0,5 m, uma porta de 1 m vira duas células
+            livres, e o A* explora poucas células. Com 10 cm o mapa ficaria 125 vezes maior. Os
+            cenários (parede, janela, labirinto, beco em U) são desenhados como plantas de texto e
+            podem ser exportados em JSON. A floresta é sorteada com seed, então a mesma seed dá
+            sempre a mesma floresta.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/gradeVoxels.ts"
+                  ><code>src/world/gradeVoxels.ts</code></a
+                >
+                (a grade, um <code>Uint8Array</code>) e
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/cenario.ts"
+                  ><code>src/world/cenario.ts</code></a
+                >
+                (cenários prontos, plantas de texto e o formato JSON).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="raycasting">
+          <h3>Raycasting: onde um raio bate</h3>
+          <div class="intuicao">
+            Lançar um raio é perguntar "andando em linha reta daqui, qual o primeiro cubo ocupado?".
+            O jeito ingênuo anda em passinhos e testa cada ponto, mas pode pular por cima da quina
+            de um cubo. O jeito certo anda <b>de face em face</b>: a cada passo, vai para o cubo
+            vizinho cuja face o raio cruza primeiro. Assim visita todos os cubos que o raio toca, um
+            por um, em ordem, sem pular nenhum.
+          </div>
+          <div class="interativo" data-demo="raycast"></div>
+          <p class="legenda-fig">
+            Azul: células visitadas por <code>percorrerRaio</code> (os números são a ordem).
+            Vermelho: a parede em que o raio bate. Roxo: os pontos do método de passo fixo.
+          </p>
+          <p>
+            É o algoritmo de Amanatides e Woo (1987). O LIDAR usa para medir distâncias, o mapa de
+            ocupação usa para marcar o que cada feixe atravessou, e a linha de visada do planejador
+            usa para saber se dá para ir reto de um ponto a outro.
+          </p>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">matemática</span>Andar de face em face</summary>
+            <div class="corpo">
+              <p>
+                O raio é \(\mathbf p(t) = \mathbf o + t\,\mathbf d\), com d unitário (então t é a
+                distância). Para cada eixo, guardamos dois números:
+              </p>
+              <div class="eq">
+                $$\begin{aligned} t_\text{max}^x &amp;= \text{o } t \text{ em que o raio cruza a
+                próxima face em } x\\ \Delta t^x &amp;= \frac{r}{|d_x|} \quad \text{(quanto } t
+                \text{ custa atravessar um cubo inteiro em } x\text{)} \end{aligned}$$
+              </div>
+              <p>
+                A cada passo, escolhemos o eixo de menor t<sub>max</sub>, andamos uma célula nele e
+                somamos Δt a esse t<sub>max</sub>. São só comparações e somas, sem raiz nem divisão
+                dentro do laço.
+              </p>
+            </div>
+          </details>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/raycast.ts"
+                  ><code>src/world/raycast.ts</code></a
+                >: <code>percorrerRaio</code> (o percurso) e <code>lancarRaio</code> (o raio do
+                LIDAR, que também testa o chão).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="colisao">
+          <h3>Colisão e obstáculos que se movem</h3>
+          <p>
+            Para a física, o drone é uma <b>esfera</b> de 7 cm de raio (braço de 46 mm mais a
+            hélice). Ele bateu se a distância do centro da esfera até algum cubo ocupado for menor
+            que o raio. A conta só olha os poucos cubos em volta do drone, então cabe 500 vezes por
+            segundo.
+          </p>
+          <p>
+            Os obstáculos móveis da <a href="./fase5.html">Fase 5</a> têm formas simples: pássaros
+            são esferas de 15 cm, pessoas são <b>cápsulas</b> verticais (um cilindro com pontas
+            arredondadas) de 1,70 m. Cada um sorteia um destino livre, vai em linha reta com
+            velocidade sorteada, às vezes para, e sorteia de novo (ADR-021). Tudo com seed, para que
+            uma falha possa ser repetida exatamente.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/colisao.ts"
+                  ><code>colisao.ts</code></a
+                >,
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/geometria.ts"
+                  ><code>geometria.ts</code></a
+                >
+                (distância ponto–caixa e caixa–cápsula) e
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/world/agentes.ts"
+                  ><code>agentes.ts</code></a
+                >, todos em <code>src/world/</code>.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================ PERCEPÇÃO -->
+        <section id="percepcao">
+          <h2><span class="secao-num">5</span>Percepção</h2>
+          <p>
+            Existe uma regra que o projeto segue desde a Fase 3:
+            <b>o planejador nunca olha o mundo verdadeiro</b>. Ele só lê o <i>mapa de crença</i>, o
+            que o drone acha que existe. Nas primeiras fases a crença era uma cópia perfeita do
+            mundo. A partir da <a href="./fase6.html">Fase 6</a> ela é construída com o que os
+            sensores medem, e o drone descobre o mapa enquanto voa.
+          </p>
+        </section>
+
+        <section id="lidar">
+          <h3>LIDAR</h3>
+          <div class="intuicao">
+            Um LIDAR mede distâncias com luz. Ele dispara um pulso de laser e cronometra quanto
+            tempo a luz leva para bater em algo e voltar. Como a luz anda a 300 000 km/s, 1 m de
+            distância são uns 6,7 nanossegundos de ida e volta. Girando o laser e repetindo isso
+            milhares de vezes por segundo, ele "desenha" o ambiente em volta com pontos.
+          </div>
+          <div class="eq">
+            $$d = \frac{c\,\Delta t}{2} \qquad \text{(}c\text{ = velocidade da luz; dividido por 2
+            porque a luz vai e volta)}$$
+          </div>
+          <p>
+            O LIDAR simulado tem 16 canais (16 lasers empilhados, de −25° a +25°), 120 feixes por
+            volta em cada canal, 10 voltas por segundo, alcance de 6 m e erro de ~2 cm (ADR-023).
+            Simular é fácil: cada feixe é um <a href="#raycasting">raio</a> lançado no mundo
+            verdadeiro, mais um pouco de ruído. O interativo usa um canal só, no plano do voo, para
+            caber numa tela 2D.
+          </p>
+          <div class="interativo" data-demo="lidar"></div>
+          <p class="legenda-fig">
+            Esquerda: o mundo verdadeiro com os feixes (pontos amarelos = onde bateram). Direita: o
+            mapa de ocupação que o drone monta, com cinza = não sei, escuro = livre, claro =
+            ocupado. Código real: <code>Lidar</code> e <code>MapaOcupacao</code>.
+          </p>
+          <p>
+            Dois pontos fracos aparecem rápido. Com <b>poucos feixes</b>, os raios se abrem em leque
+            e objetos finos caem entre eles: um pilar a 5 m pode não ser visto até o drone chegar
+            perto. Com <b>ruído alto</b>, as paredes ficam "borradas" e o mapa demora mais para ter
+            certeza. Por isso um mapa não confia numa medida só: ele junta evidências.
+          </p>
+        </section>
+
+        <section id="log-odds">
+          <h3>Mapa de ocupação: juntar evidências</h3>
+          <div class="intuicao">
+            Cada célula do mapa guarda <b>o quanto acreditamos que ela está ocupada</b>, de 0 a 1.
+            Um feixe que <i>passou</i> pela célula é evidência de que ela está livre; um feixe que
+            <i>terminou</i> nela é evidência de que está ocupada. Cada medida empurra a crença um
+            pouco, e várias medidas que concordam deixam o mapa confiante. Uma medida errada aqui e
+            ali não estraga nada.
+          </div>
+          <p>
+            O truque para fazer isso rápido se chama <b>log-odds</b>. Em vez da probabilidade p,
+            guardamos
+          </p>
+          <div class="eq">$$L = \ln\frac{p}{1 - p}$$</div>
+          <p>
+            p = 0,5 ("não sei") vira L = 0; p perto de 1 vira L grande e positivo; p perto de 0 vira
+            L grande e negativo. A vantagem: pela regra de Bayes, juntar uma medida nova vira uma
+            <b>soma</b>.
+          </p>
+          <div class="eq">
+            $$L \leftarrow L + \begin{cases} \ln\frac{0{,}7}{0{,}3} \approx +0{,}85 &amp; \text{se o
+            feixe terminou na célula}\\[4pt] \ln\frac{0{,}4}{0{,}6} \approx -0{,}41 &amp; \text{se o
+            feixe atravessou a célula} \end{cases}$$
+          </div>
+          <p>
+            O mapa também prende L num intervalo ([−2; 3,5] no projeto). Sem isso, uma célula vista
+            como ocupada mil vezes precisaria de mil medidas contrárias para mudar de ideia: se uma
+            porta abrir, o mapa nunca descobre. O interativo mostra uma célula só, com uma porta que
+            abre no meio do caminho.
+          </p>
+          <div class="interativo" data-demo="logOdds"></div>
+          <details class="nivel matematica">
+            <summary><span class="rotulo">matemática</span>Por que vira uma soma</summary>
+            <div class="corpo">
+              <p>
+                Pela regra de Bayes, depois de uma medida z a chance de ocupado é multiplicada pela
+                razão entre o quanto z é provável com a célula ocupada e com ela livre. Supondo as
+                medidas independentes:
+              </p>
+              <div class="eq">
+                $$\frac{p(\text{oc} \mid z_{1:t})}{p(\text{livre} \mid z_{1:t})} = \frac{p(\text{oc}
+                \mid z_{1:t-1})}{p(\text{livre} \mid z_{1:t-1})} \cdot \frac{p(\text{oc} \mid
+                z_t)}{p(\text{livre} \mid z_t)} \cdot \frac{p(\text{livre})}{p(\text{oc})}$$
+              </div>
+              <p>
+                Com o logaritmo, multiplicar vira somar. Com p(oc) = 0,5 antes de qualquer medida, o
+                último fator vale 1 e some. O termo do meio é o <b>modelo inverso do sensor</b>: o
+                que uma medida diz sobre a célula (0,7 se o feixe terminou nela, 0,4 se passou por
+                ela). Detalhes do modelo usado, como deslocar o ponto 1/4 de voxel e ignorar o chão,
+                estão no ADR-024 e em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase6-lidar.md"
+                  ><code>docs/fase6-lidar.md</code></a
+                >. Referência: Thrun, Burgard e Fox, <i>Probabilistic Robotics</i>, cap. 9.
+              </p>
+            </div>
+          </details>
+          <h4>E o que ainda não vi?</h4>
+          <p>
+            Uma célula desconhecida pode ser parede ou não. O projeto planeja de forma
+            <b>otimista</b> (ADR-025): o desconhecido conta como livre, o drone voa como se desse
+            para passar e replaneja quando o LIDAR mostra uma parede. Para não ser imprudente, ele
+            só entra de fato em células que já viu livres.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/perception/lidar.ts"
+                  ><code>src/perception/lidar.ts</code></a
+                >
+                e
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/perception/mapaOcupacao.ts"
+                  ><code>mapaOcupacao.ts</code></a
+                >
+                (<code>integrar</code> faz as duas passadas: primeiro as células acertadas, depois
+                as atravessadas).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="rastreador">
+          <h3>Seguir o que se move: o filtro α-β</h3>
+          <div class="intuicao">
+            Para desviar de um pássaro, não basta saber onde ele está: é preciso saber
+            <b>para onde ele vai</b>. O sensor só mede a posição, e com erro. O filtro α-β faz uma
+            aposta ("se ele continuar na mesma velocidade, vai estar aqui"), compara com a medida
+            nova e corrige a aposta um pouco. α diz quanto corrigir a posição, β quanto corrigir a
+            velocidade.
+          </div>
+          <div class="eq">
+            $$\begin{aligned} \hat{\mathbf p}^- &amp;= \hat{\mathbf p} + \hat{\mathbf v}\,\Delta t
+            &amp;&amp; \text{aposta: anda em linha reta}\\ \mathbf r &amp;= \mathbf z - \hat{\mathbf
+            p}^- &amp;&amp; \text{quanto a aposta errou}\\ \hat{\mathbf p} &amp;= \hat{\mathbf p}^-
+            + \alpha\,\mathbf r, \qquad \hat{\mathbf v} = \hat{\mathbf v} + \frac{\beta}{\Delta
+            t}\,\mathbf r &amp;&amp; \text{corrige} \end{aligned}$$
+          </div>
+          <div class="interativo" data-demo="rastreador"></div>
+          <p class="legenda-fig">
+            O filtro é a classe <code>Rastreador</code> da Fase 5. O sensor lê a 20 Hz.
+          </p>
+          <p>
+            Com α = β = 1 o filtro acredita cegamente em cada medida, e a velocidade (a diferença
+            entre duas medidas com ruído) treme muito: a previsão pula de um lado para o outro. Com
+            β muito pequeno a velocidade fica lisa, mas demora a perceber uma curva, e a previsão
+            aponta para onde o pássaro <i>ia</i>. O projeto usa α = 0,7 e β = 0,4. Esse filtro é a
+            versão mais simples do <b>filtro de Kalman</b>, que escolhe α e β sozinho a cada passo a
+            partir de quanto confia no modelo e no sensor.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/perception/rastreador.ts"
+                  ><code>src/perception/rastreador.ts</code></a
+                >
+                e o sensor em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/perception/sensorAlcance.ts"
+                  ><code>sensorAlcance.ts</code></a
+                >
+                (alcance de 5 m e linha de visada: um pássaro atrás de uma parede não é visto).
+                Decisões no ADR-022.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="bussola">
+          <h3>Saber só a direção: a bússola</h3>
+          <p>
+            Na <a href="./fase6b.html">fase extra</a>, o drone não sabe <i>onde</i> fica o destino,
+            só <i>para que lado</i>: uma bússola aponta para ele, sem dizer a distância, como o
+            sinal de um celular perdido. Quando o destino está a menos de 6 m e com linha de visada,
+            um marcador revela a posição exata (ADR-027). O drone então mira o ponto alcançável mais
+            distante ao longo da direção e, se ficar preso, explora as fronteiras do mapa (ADR-028).
+            Detalhes em
+            <a
+              href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/docs/fase6b-direcao.md"
+              ><code>docs/fase6b-direcao.md</code></a
+            >.
+          </p>
+        </section>
+
         <!-- ================================================================ PLANEJAMENTO -->
         <section id="planejamento">
-          <h2><span class="secao-num">4</span>Planejamento</h2>
+          <h2><span class="secao-num">6</span>Planejamento</h2>
           <p>
             O controle sabe levar o drone até um ponto. Mas se entre ele e o destino houver uma
             parede, ir em linha reta é bater. O planejamento responde "por onde ir": primeiro um
@@ -1159,13 +1572,13 @@
         <section id="problema">
           <h3>O problema: um ponto num mundo de cubos</h3>
           <div class="intuicao">
-            Dois truques deixam o problema tratável. Primeiro, dividimos o mundo em cubinhos
-            (<b>voxels</b>), livres ou ocupados: assim existe uma quantidade finita de lugares onde
-            o drone pode estar. Segundo, em vez de planejar para um drone com tamanho,
-            <b>engordamos os obstáculos</b> pela margem de segurança e planejamos para um ponto.
+            O mundo já está dividido em <a href="#voxels">voxels</a>, então existe uma quantidade
+            finita de lugares onde o drone pode estar. Falta um truque: em vez de planejar para um
+            drone com tamanho, <b>engordamos os obstáculos</b> pela margem de segurança e planejamos
+            para um ponto.
           </div>
           <p>
-            O segundo truque tem nome: <b>espaço de configuração</b>, ou
+            Esse truque tem nome: <b>espaço de configuração</b>, ou
             <a class="termo" href="#g-cspace">C-space</a>. Se o ponto passa fora dos obstáculos
             engordados, o drone de verdade passa a pelo menos a margem de qualquer parede. No
             projeto, os voxels têm 0,5 m (ADR-014) e a margem é 0,15 m (ADR-016). No interativo
@@ -1513,29 +1926,281 @@
           </details>
         </section>
 
-        <!-- ================================================================ SEGUNDA LEVA -->
-        <section id="em-breve">
-          <h2>Em breve: a segunda leva</h2>
-          <p>As outras quatro paradas do voo, com o mesmo formato:</p>
+        <!-- ================================================================ SIMULAÇÃO -->
+        <section id="simulacao">
+          <h2><span class="secao-num">7</span>Simulação</h2>
+          <p>
+            Agora temos todas as peças. A simulação é o laço que as junta e faz o tempo andar, com
+            duas exigências: o mesmo voo tem que dar sempre o mesmo resultado, e o resultado não
+            pode depender do computador em que roda.
+          </p>
+        </section>
+
+        <section id="laco">
+          <h3>O laço: quem roda quando</h3>
+          <p>
+            Cada parte roda no seu ritmo, como num drone de verdade. Tudo é contado em passos de
+            física: a cada passo de 2 ms, roda o que estiver na vez.
+          </p>
+          <table>
+            <tr>
+              <th>O quê</th>
+              <th>Ritmo</th>
+              <th>Por quê</th>
+            </tr>
+            <tr>
+              <td>Física (RK4) e laço de taxa angular</td>
+              <td>500 Hz</td>
+              <td>o motor responde em ~20 ms; o passo precisa ser bem menor</td>
+            </tr>
+            <tr>
+              <td>Laço de atitude</td>
+              <td>250 Hz</td>
+              <td>a cada 2 passos</td>
+            </tr>
+            <tr>
+              <td>Laço de posição e velocidade</td>
+              <td>100 Hz</td>
+              <td>a cada 5 passos</td>
+            </tr>
+            <tr>
+              <td>Sensor de obstáculos móveis</td>
+              <td>20 Hz</td>
+              <td>como um sensor de verdade</td>
+            </tr>
+            <tr>
+              <td>LIDAR e mapa de ocupação</td>
+              <td>10 Hz</td>
+              <td>uma volta do LIDAR</td>
+            </tr>
+            <tr>
+              <td>Planejador (A* + trajetória)</td>
+              <td>quando precisa</td>
+              <td>quando o mapa muda ou a trajetória fica perigosa</td>
+            </tr>
+            <tr>
+              <td>Tela</td>
+              <td>o que o navegador der</td>
+              <td>só desenha; não muda nada na simulação</td>
+            </tr>
+          </table>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/sim/simulador3d.ts"
+                  ><code>src/sim/simulador3d.ts</code></a
+                >
+                (física e controle) e os episódios que juntam sensores e planejador, como
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/sim/episodioExploracao.ts"
+                  ><code>episodioExploracao.ts</code></a
+                >
+                (Fase 6).
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="passo-fixo">
+          <h3>Passo fixo: a tela não manda na física</h3>
+          <div class="intuicao">
+            O navegador desenha quando pode: 60 vezes por segundo num computador, 144 noutro, 20 num
+            celular cansado, e quase nunca numa aba escondida. Se a física andasse "um passo por
+            quadro", o voo mudaria de computador para computador, e num computador lento poderia até
+            explodir. A solução é separar os dois relógios: a física sempre anda em passos fixos de
+            2 ms, e a cada quadro executa quantos passos couberem no tempo que passou.
+          </div>
+          <div class="interativo" data-demo="passoFixo"></div>
+          <p class="legenda-fig">
+            O laço de ângulo do drone simulado dos dois jeitos. O passo fixo usa o
+            <code>Acumulador</code> de <code>src/sim/relogio.ts</code>.
+          </p>
+          <p>
+            O acumulador guarda o tempo que sobrou ("faltou 1,3 ms para o próximo passo") para o
+            quadro seguinte. E se um quadro demorar demais (a aba voltou do segundo plano depois de
+            um minuto), ele aceita no máximo 0,1 s por quadro: a simulação fica um pouco para trás
+            em vez de tentar recuperar um minuto de física de uma vez e travar tudo. A técnica é
+            descrita em <i>Fix Your Timestep!</i> (G. Fiedler).
+          </p>
+        </section>
+
+        <section id="determinismo">
+          <h3>Determinismo: mesma seed, mesmo voo</h3>
+          <p>
+            Tudo o que é "aleatório" no simulador (a floresta, os pássaros, o ruído do LIDAR) vem de
+            um gerador de números pseudoaleatórios com <b>seed</b>: uma fórmula que, a partir de um
+            número inicial, produz sempre a mesma sequência. O <code>Math.random</code> do navegador
+            é proibido no núcleo pelo lint. Com isso, uma falha vista na tela pode ser repetida
+            exatamente, virar um teste e ser depurada.
+          </p>
+          <p>
+            Outra regra ajuda aqui: o núcleo (física, controle, mundo, percepção, planejamento,
+            simulação) é TypeScript puro, sem tela e sem Three.js (ADR-004). Por isso os 270+ testes
+            rodam no Node, sem navegador, e voos inteiros podem ser simulados mais rápido que o
+            tempo real para comparar planejadores.
+          </p>
+          <p>
+            Uma simplificação importante: o drone conhece o próprio estado <b>perfeitamente</b>
+            (posição, velocidade e atitude exatas, decisão D10). Um drone real teria que
+            <i>estimar</i> isso juntando IMU, câmera ou GPS, normalmente com um filtro de Kalman.
+            Essa parte ficou fora do escopo.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/core/rng.ts"
+                  ><code>src/core/rng.ts</code></a
+                >
+                (gerador mulberry32, 10 linhas) e as regras do núcleo em
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/eslint.config.js"
+                  ><code>eslint.config.js</code></a
+                >.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <!-- ================================================================ RENDER E UI -->
+        <section id="render">
+          <h2><span class="secao-num">8</span>Render e interface</h2>
+          <p>
+            A última parada do voo é a tela. Nada aqui muda o que o drone faz: o render só lê o
+            estado e desenha. Por isso ele pode ser trocado inteiro sem mexer no núcleo.
+          </p>
+        </section>
+
+        <section id="threejs">
+          <h3>Como o Three.js desenha</h3>
+          <div class="intuicao">
+            A placa de vídeo só sabe desenhar triângulos, muito rápido. O <b>WebGL</b> é a porta do
+            navegador para ela, e é trabalhoso de usar direto. O <b>Three.js</b> é uma biblioteca
+            que organiza a cena em objetos: você monta uma "maquete" com câmera, luzes e objetos, e
+            ele traduz tudo em triângulos para a placa de vídeo, 60 vezes por segundo.
+          </div>
+          <p>As peças de uma cena:</p>
           <ul>
             <li>
-              <b>Percepção:</b> como o LIDAR mede distâncias com raios, o mapa de ocupação com
-              log-odds (somar evidências de "livre" e "ocupado"), o sensor de alcance e o rastreador
-              α-β, e a bússola da fase extra.
+              <b>Scene</b>: a maquete, uma árvore de objetos. Mover um grupo move tudo que está
+              dentro dele (o drone é um grupo com corpo, braços e hélices).
             </li>
             <li>
-              <b>Mundo:</b> cenários, voxels, raycasting (como saber onde um raio bate), colisão e
-              obstáculos que se movem.
+              <b>Camera</b>: de onde olhamos. A de perspectiva imita um olho (o que está longe fica
+              pequeno); a ortográfica não tem perspectiva, como uma planta.
             </li>
             <li>
-              <b>Simulação:</b> passo fixo e o acumulador, determinismo com seed, episódios e
-              missões, e como o laço junta percepção, planejamento e controle.
+              <b>Mesh</b> = <b>Geometry</b> (a forma, em triângulos) + <b>Material</b> (como a
+              superfície reage à luz).
             </li>
             <li>
-              <b>Render e UI:</b> o que é o Three.js (cena, câmera, malhas, luz), a conversão de ENU
-              para o "y para cima", Vite, lil-gui e uPlot.
+              <b>Light</b>: a luz ambiente ilumina tudo por igual; a direcional é como o sol e cria
+              sombreado.
+            </li>
+            <li>
+              <b>Renderer</b>: transforma cena + câmera numa imagem no <code>&lt;canvas&gt;</code>.
+              Ele é chamado a cada quadro pelo <code>requestAnimationFrame</code> do navegador.
             </li>
           </ul>
+          <div class="interativo" data-demo="three"></div>
+          <p class="legenda-fig">
+            Uma cena mínima com o modelo do drone do projeto. Arraste para girar a câmera.
+          </p>
+        </section>
+
+        <section id="y-para-cima">
+          <h3>Do ENU ao "y para cima"</h3>
+          <p>
+            O núcleo usa ENU, com z para cima. O Three.js, como quase todo motor gráfico, usa
+            <b>y para cima</b>. Converter é uma rotação de −90° em torno de x:
+          </p>
+          <div class="eq">
+            $$(x, y, z)_\text{Three} = (x_\text{ENU},\ z_\text{ENU},\ -y_\text{ENU})$$
+          </div>
+          <p>
+            Para quatérnios, a mesma troca de eixos vale para a parte vetorial: \((w, x, y,
+            z)_\text{ENU} \mapsto (w,\ x,\ z,\ -y)_\text{Three}\). A regra do projeto é que essa
+            conversão aparece num lugar só, <code>src/render/enuParaThree.ts</code>. Nada fora de
+            <code>src/render/</code> sabe que existe "y para cima". O botão 💥 do interativo acima
+            mostra o que acontece quando alguém esquece a conversão.
+          </p>
+          <details class="nivel codigo">
+            <summary><span class="rotulo">código</span>Onde está</summary>
+            <div class="corpo">
+              <p>
+                <a
+                  href="https://github.com/vitordaltro-usp/simulador-drone/blob/main/src/render/enuParaThree.ts"
+                  ><code>src/render/enuParaThree.ts</code></a
+                >
+                (com teste em <code>tests/render/enuParaThree.test.ts</code>), o modelo do drone em
+                <code>modeloDrone.ts</code> e a cena das fases 2 a 6 em <code>cena3d.ts</code>.
+              </p>
+            </div>
+          </details>
+        </section>
+
+        <section id="ferramentas">
+          <h3>As ferramentas</h3>
+          <table>
+            <tr>
+              <th>Ferramenta</th>
+              <th>Para quê</th>
+            </tr>
+            <tr>
+              <td><b>TypeScript</b></td>
+              <td>
+                JavaScript com tipos. O modo estrito pega erros como somar um vetor com um número ou
+                esquecer que um índice pode estar fora da lista, antes de rodar.
+              </td>
+            </tr>
+            <tr>
+              <td><b>Vite</b></td>
+              <td>
+                Servidor de desenvolvimento (salvou o arquivo, a página atualiza) e empacotador:
+                junta os arquivos de cada página num pacote pequeno para publicar. O projeto tem uma
+                página por fase.
+              </td>
+            </tr>
+            <tr>
+              <td><b>Vitest</b></td>
+              <td>Os testes. Rodam o núcleo no Node, sem navegador.</td>
+            </tr>
+            <tr>
+              <td><b>ESLint</b> e <b>Prettier</b></td>
+              <td>
+                Regras e formatação. O ESLint também garante que o núcleo não importe Three.js nem
+                use o DOM ou <code>Math.random</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><b>lil-gui</b></td>
+              <td>Os painéis de controle das fases (sliders, caixas, botões) com poucas linhas.</td>
+            </tr>
+            <tr>
+              <td><b>uPlot</b></td>
+              <td>
+                Gráficos de telemetria em tempo real, leves o bastante para atualizar a cada quadro.
+              </td>
+            </tr>
+            <tr>
+              <td><b>Canvas 2D</b></td>
+              <td>Desenho 2D direto do navegador: a Fase 1 e os interativos desta página.</td>
+            </tr>
+            <tr>
+              <td><b>KaTeX</b></td>
+              <td>As equações desta página, escritas em LaTeX.</td>
+            </tr>
+            <tr>
+              <td><b>GitHub Actions</b> e <b>Pages</b></td>
+              <td>
+                A cada push, roda lint, testes e build; se tudo passa na <code>main</code>, publica
+                o site.
+              </td>
+            </tr>
+          </table>
         </section>
 
         <!-- ================================================================ GLOSSÁRIO -->
@@ -1547,6 +2212,11 @@
               Admissível: nunca superestima o custo que falta. Consistente: além disso, respeita a
               desigualdade triangular entre vizinhos. Com qualquer uma das duas (com a consistente,
               sem reabrir células), o A* acha o caminho ótimo.
+            </dd>
+            <dt id="g-acumulador">Acumulador (passo fixo)</dt>
+            <dd>
+              Guarda o tempo real que passou e executa quantos passos fixos de física couberem. Ver
+              <a href="#passo-fixo">passo fixo</a>.
             </dd>
             <dt id="g-antiwindup">Anti-windup</dt>
             <dd>
@@ -1595,6 +2265,11 @@
               Front-Left-Up: o referencial do corpo. x frente, y esquerda, z cima. Arfagem positiva
               abaixa o nariz; guinada positiva vira à esquerda.
             </dd>
+            <dt id="g-filtro-ab">Filtro α-β</dt>
+            <dd>
+              Estima posição e velocidade a partir de medidas de posição com ruído, com dois ganhos
+              fixos. Primo simples do filtro de Kalman.
+            </dd>
             <dt id="g-gimbal">Gimbal lock</dt>
             <dd>
               Perda de um grau de liberdade nos ângulos de Euler quando a arfagem chega a ±90°. Ver
@@ -1610,6 +2285,11 @@
               Método para avançar o estado no tempo a partir da derivada: Euler, Euler
               semi-implícito, RK4.
             </dd>
+            <dt id="g-mapa-ocupacao">Mapa de ocupação</dt>
+            <dd>
+              Grade em que cada célula guarda a crença de estar ocupada, construída a partir das
+              medidas. É o "mapa de crença" que o planejador lê.
+            </dd>
             <dt id="g-mixer">Mixer</dt>
             <dd>
               Converte (empuxo total, τx, τy, τz) em empuxo de cada motor, respeitando os limites.
@@ -1619,10 +2299,17 @@
               Custo do caminho mais curto numa grade de 8 vizinhos sem obstáculos: diagonais custam
               √2, passos retos 1.
             </dd>
-            <dt id="g-pid">PID</dt>
+            <dt id="g-lidar">LIDAR</dt>
             <dd>
-              Controlador proporcional-integral-derivativo. Ver <a href="#pid">PID do zero</a>.
+              Sensor que mede distâncias cronometrando pulsos de laser. Ver
+              <a href="#lidar">LIDAR</a>.
             </dd>
+            <dt id="g-logodds">Log-odds</dt>
+            <dd>
+              L = ln(p/(1 − p)). Com ele, juntar evidências num mapa de ocupação vira uma soma.
+            </dd>
+            <dt id="g-pid">PID</dt>
+            <dd>Controlador proporcional-integral-derivativo. Ver <a href="#pid">PID</a>.</dd>
             <dt id="g-planicidade">Planicidade diferencial</dt>
             <dd>
               Propriedade do quadricóptero: conhecendo a posição e a guinada no tempo (e suas
@@ -1634,10 +2321,19 @@
               Quatro números (w, x, y, z) com norma 1 que representam uma rotação: w = cos(θ/2), (x,
               y, z) = sen(θ/2)·eixo.
             </dd>
+            <dt id="g-raycasting">Raycasting</dt>
+            <dd>
+              Descobrir onde um raio bate primeiro. Na grade, feito de face em face (Amanatides e
+              Woo).
+            </dd>
             <dt id="g-rrt">RRT / RRT*</dt>
             <dd>
               Planejadores por amostragem que crescem uma árvore sorteando pontos. O RRT* religa a
               árvore e converge para o caminho ótimo.
+            </dd>
+            <dt id="g-seed">Seed</dt>
+            <dd>
+              Número inicial de um gerador pseudoaleatório. Mesma seed, mesma sequência, mesmo voo.
             </dd>
             <dt id="g-saturacao">Saturação</dt>
             <dd>
@@ -1654,6 +2350,11 @@
             <dd>
               Com menos entradas que graus de liberdade. O quadricóptero tem 4 motores para 6 DOF:
               não acelera de lado sem inclinar.
+            </dd>
+            <dt id="g-threejs">Three.js / WebGL</dt>
+            <dd>
+              WebGL é a interface do navegador com a placa de vídeo; Three.js organiza cena, câmera,
+              luzes e malhas por cima dele.
             </dd>
             <dt id="g-voxel">Voxel</dt>
             <dd>

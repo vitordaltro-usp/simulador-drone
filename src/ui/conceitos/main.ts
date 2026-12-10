@@ -2,6 +2,12 @@ import 'katex/dist/katex.min.css';
 import renderMathInElement from 'katex/contrib/auto-render';
 import './conceitos.css';
 import { demoAEstrela } from './demoAEstrela';
+import { demoLidar } from './demoLidar';
+import { demoLogOdds } from './demoLogOdds';
+import { demoPassoFixo } from './demoPassoFixo';
+import { demoRastreador } from './demoRastreador';
+import { demoRaycast } from './demoRaycast';
+import { demoThree } from './demoThree';
 import { demoIntegradores } from './demoIntegradores';
 import { demoMixer } from './demoMixer';
 import { demoPID } from './demoPID';
@@ -37,6 +43,12 @@ const DEMOS: Record<string, (raiz: HTMLElement) => void> = {
   aEstrela: demoAEstrela,
   rrt: demoRRT,
   snap: demoSnap,
+  raycast: demoRaycast,
+  lidar: demoLidar,
+  logOdds: demoLogOdds,
+  rastreador: demoRastreador,
+  passoFixo: demoPassoFixo,
+  three: demoThree,
 };
 
 const montar = new IntersectionObserver(
