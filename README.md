@@ -1,5 +1,7 @@
 # Simulador de Drone Autônomo 3D
 
+_[English version](README.en.md)_
+
 Um quadricóptero autônomo simulado do zero, rodando inteiro no navegador: física 6-DOF, controle em cascata, A\* 3D, trajetória minimum snap, desvio de obstáculos móveis e navegação com LIDAR num mapa desconhecido. TypeScript, sem bibliotecas de robótica.
 
 **[Abrir a demo](https://vitordaltro-usp.github.io/simulador-drone/)** · [Write-up técnico](docs/writeup.md) · [Por dentro do simulador](https://vitordaltro-usp.github.io/simulador-drone/conceitos.html) ([English](https://vitordaltro-usp.github.io/simulador-drone/conceitos-en.html)) · [Benchmark](https://vitordaltro-usp.github.io/simulador-drone/benchmark.html) · [Vídeo de 1 minuto](https://vitordaltro-usp.github.io/simulador-drone/#video)
@@ -18,7 +20,7 @@ Benchmark com seeds fixas ([docs/resultados.md](docs/resultados.md), `npm run be
 
 - **175 de 175** voos autônomos chegaram sem colisão: mapa conhecido, obstáculos dinâmicos, mapa desconhecido com LIDAR e só a direção do destino, em 5 a 7 cenários cada, 10 seeds por cenário.
 - **Degrau de 1 m:** 1,3% de sobressinal, acomodação em 1,7 s, erro em regime de milímetros.
-- **Robustez:** com massa real de 80% a 120% da nominal e vento de até 4 m/s, o mesmo controlador (sem reajuste) completa o labirinto com 2 a 10 cm de erro RMS.
+- **Robustez:** com massa real de 80% a 120% da nominal e vento de até 4 m/s, o mesmo controlador (sem reajuste) completa o labirinto com 2 a 11 cm de erro RMS.
 - **4 a 17 ms** por replanejamento (A\* 3D + minimum snap) em voo.
 
 ## As páginas

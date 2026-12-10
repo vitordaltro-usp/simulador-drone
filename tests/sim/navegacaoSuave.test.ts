@@ -7,7 +7,7 @@ import {
 } from '../../src/planning/limitesTrajetoria';
 import { gerarTrajetoria } from '../../src/planning/trajetoria';
 import { iniciarVoo, iniciarVooSuave } from '../../src/sim/navegacao';
-import { SeguidorTrajetoria } from '../../src/sim/seguidorTrajetoria';
+import { SeguidorTrajetoria, TEMPO_DECOLAGEM_MAX } from '../../src/sim/seguidorTrajetoria';
 import { Simulador3D } from '../../src/sim/simulador3d';
 import { CENARIOS_PRONTOS, cenarioLabirinto } from '../../src/world/cenario';
 
@@ -83,6 +83,22 @@ describe('SeguidorTrajetoria', () => {
     expect(s.etapa).toBe('decolando');
     expect(ref.pos_W).toEqual(vec3(0, 0, 1));
     expect(ref.psi).toBeCloseTo(Math.PI / 2, 12);
+  });
+
+  it('se não consegue chegar ao início, começa assim mesmo depois do tempo limite (parado)', () => {
+    const s = new SeguidorTrajetoria(tr);
+    const longe = vec3(0, 0, 0.7); // 30 cm abaixo do início, parado
+    s.atualizar(0, longe, vec3(0, 0, 0));
+    s.atualizar(TEMPO_DECOLAGEM_MAX - 0.1, longe, vec3(0, 0, 0));
+    expect(s.etapa).toBe('decolando');
+    // ainda se mexendo: espera
+    s.atualizar(TEMPO_DECOLAGEM_MAX + 0.1, longe, vec3(0.5, 0, 0));
+    expect(s.etapa).toBe('decolando');
+    s.atualizar(TEMPO_DECOLAGEM_MAX + 0.2, longe, vec3(0, 0, 0));
+    expect(s.etapa).toBe('seguindo');
+    expect(s.comecouPorTempo).toBe(true);
+    s.reiniciar();
+    expect(s.comecouPorTempo).toBe(false);
   });
 
   it('segue o tempo da trajetória a partir de quando chegou ao início', () => {

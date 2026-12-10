@@ -66,7 +66,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-009: Ganhos normalizados e PD na posição por padrão
 
 - **Data:** 08/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 10/12/2026, na revisão da Fase 7)
 - **Decisão:** os PIDs devolvem acelerações (m/s², rad/s²), não forças, e o laço de posição começa com ki = 0. Anti-windup por integração condicional; mixer com prioridade para o momento.
 - **Motivo:** ganhos independentes da massa e lidos direto como ωn² e 2ζωn; com o peso compensado, o PD não tem erro em regime e evita o sobressinal que o integrador traz. O integrador fica para corrigir erro de modelo (carga, vento).
 
@@ -89,14 +89,14 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-012: Modelo dos motores e do arrasto
 
 - **Data:** 08/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 10/12/2026, na revisão da Fase 7)
 - **Decisão:** motor como atraso de 1ª ordem na velocidade (τ_m = 20 ms), empuxo `k_F·Ω²` e torque `κ·f`; arrasto linear no corpo. Valores em [fase2-modelo.md](fase2-modelo.md), seção 2.
 - **Motivo:** é o modelo pedido no escopo e o mínimo que faz o atraso do motor limitar o laço de taxa, como num drone real. τ_m e o arrasto são estimativas; o resto vem de Förster (2015).
 
 ## ADR-013: Ganhos da cascata 3D com integrador na velocidade
 
 - **Data:** 08/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 10/12/2026, na revisão da Fase 7)
 - **Decisão:** posição P → velocidade PI → atitude P → taxa PID (D pequeno). O integrador na velocidade fica ligado por padrão (ki = 1 em x/y, 2 em z), diferente do ADR-009 da Fase 1.
 - **Motivo:** com a banda de posição mais baixa (limitada pelo atraso do motor), 20% de carga sem integrador deixaria 0,33 m de erro. No laço de velocidade o integrador quase não causa sobressinal (~1% no degrau de 1 m).
 
@@ -231,7 +231,7 @@ Status possíveis: **Aceita**, **Proposta** (sugerida, falta o Vitor confirmar),
 ## ADR-030: Benchmark unificado, ensaios de controle e página inicial (Fase 7)
 
 - **Data:** 10/12/2026
-- **Status:** Proposta
+- **Status:** Aceita (confirmada pelo Vitor em 10/12/2026, na revisão da Fase 7)
 - **Decisão:** `src/sim/benchmark.ts` roda as quatro missões (Fases 4, 5, 6 e 6b, mais o Bug) em todos os cenários com N seeds e mede as métricas da seção 9 do escopo do mesmo jeito para todas: sucesso, tempo, distância voada, folga mínima até parede (centro do drone ao voxel, amostrada a 50 Hz) e até agente, colisões, replanejamentos e CPU por chamada do planejador. `src/sim/ensaios.ts` mede a resposta a degrau e a robustez (massa real de 60% a 140% da nominal × vento de 0 a 6 m/s), sem reajustar o controlador. O mesmo código roda em `npm run benchmark` (Node via `tsx`, escreve `docs/resultados.md`) e em `benchmark.html` (Web Worker). A página inicial vira o portfólio (vídeos de cada fase, números, arquitetura); o hello world da Fase 0 muda para `fase0.html`.
 - **Motivo:** um só conjunto de métricas permite comparar fases e detectar regressões; o Worker deixa a página responsiva; rodar também na linha de comando deixa os números do README reproduzíveis.
 - **Alternativas:** manter os benchmarks separados em cada página (cada um media coisas diferentes); rodar o benchmark na CI (≈ 2 min a mais por push; pode virar um teste noturno).

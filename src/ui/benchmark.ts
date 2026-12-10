@@ -147,15 +147,16 @@ function rodarEnsaios(): void {
         td.textContent = `chegou · ${f(r.tempo, 1)} s · ${f(r.erroRms * 100, 0)} cm`;
         td.className = r.erroRms < 0.06 ? 'ok' : 'meio';
       } else {
-        td.textContent = r.resultado === 'tempo-esgotado' ? 'travou antes de começar' : r.resultado;
+        td.textContent =
+          r.resultado === 'bateu-parede' ? `bateu na parede em ${f(r.tempo, 1)} s` : r.resultado;
         td.className = 'ruim';
       }
     } else {
       $('nota-robustez').textContent =
-        '"Travou antes de começar": o drone pairou longe do ponto de partida da trajetória (o seguidor ' +
-        'só começa a menos de 10 cm dele). O integrador de velocidade é limitado a 3 m/s² na ' +
-        'vertical e 2 m/s² na horizontal (anti-windup), então massa muito diferente ou vento ' +
-        'forte deixam um erro que ele não consegue mais apagar.';
+        'Onde bate: o integrador de velocidade é limitado a 3 m/s² na vertical e 2 m/s² na ' +
+        'horizontal (anti-windup), então massa muito diferente ou vento forte deixam um erro que ele ' +
+        'não apaga, e o drone voa deslocado da trajetória até encostar numa parede. Se não consegue ' +
+        'chegar ao ponto de partida, o seguidor começa assim mesmo depois de 6 s.';
       w.terminate();
     }
   };

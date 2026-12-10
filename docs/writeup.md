@@ -104,12 +104,12 @@ Benchmark completo em [resultados.md](resultados.md) (e ao vivo em [benchmark.ht
 | Só a direção (Fase 6b)        | 70   | 70       | 0        | 0,11 m               |
 | Bug de bússola (comparação)   | 70   | 50       | 0        | 0,14 m               |
 
-Controle (sem reajuste): degrau de 1 m com 1,3% de sobressinal, subida de 1,15 s e acomodação (±5 cm) em 1,74 s. Com massa real entre 80% e 120% da nominal e vento de até 4 m/s, o voo da Fase 4 no labirinto sempre chega, com erro RMS de 2 a 10 cm.
+Controle (sem reajuste): degrau de 1 m com 1,3% de sobressinal, subida de 1,15 s e acomodação (±5 cm) em 1,74 s. Com massa real entre 80% e 120% da nominal e vento de até 4 m/s, o voo da Fase 4 no labirinto sempre chega, com erro RMS de 2 a 11 cm.
 
 ## 8. Limitações (o que eu mudaria num drone de verdade)
 
 - **Estado perfeito.** O controlador lê o estado verdadeiro (decisão D10). Num drone real haveria IMU, barômetro e fluxo óptico com ruído e um estimador (EKF). É a maior distância entre o simulador e a realidade.
-- **Robustez limitada pelo anti-windup.** O integrador de velocidade é limitado a 2 m/s² na horizontal e 3 m/s² na vertical. Com massa 40% diferente da nominal ou vento de 6 m/s, sobra um erro que ele não apaga, e o seguidor, que só começa a trajetória a menos de 10 cm do ponto inicial, fica esperando para sempre. Falta um tempo limite nessa espera.
+- **Robustez limitada pelo anti-windup.** O integrador de velocidade é limitado a 2 m/s² na horizontal e 3 m/s² na vertical. Com massa 40% diferente da nominal ou vento de 6 m/s, sobra um erro de 20 a 45 cm que ele não apaga, e o drone voa deslocado até encostar numa parede. Um controlador adaptativo (ou que estime massa e vento) resolveria.
 - **Folga abaixo da margem nas fases com mapa desconhecido.** A margem planejada é de 0,15 m; o pior caso medido foi 0,11 m (o drone ainda passa a 4 cm de encostar). Vem do erro de seguimento em curvas apertadas e da tolerância de meia margem que o replanejamento aceita perto do ponto de partida.
 - **Física simplificada:** sem efeito solo, sem rajadas, sem modelo de impacto (o drone congela ao bater) e arrasto linear com coeficientes estimados.
 - **Mapa denso:** a grade de 0,5 m serve para arenas de 10 m; para ambientes grandes, uma octree.
